@@ -1,0 +1,35 @@
+{
+  "_comment": "Template de cycle de vie R2 — à appliquer via l'API Cloudflare ou wrangler. Adapter les préfixes et durées à la politique validée.",
+  "Rules": [
+    {
+      "ID": "expire-quarantine",
+      "Status": "Enabled",
+      "Filter": { "Prefix": "_quarantine/" },
+      "Expiration": { "Days": 7 }
+    },
+    {
+      "ID": "expire-legacy-after-1y",
+      "Status": "Enabled",
+      "Filter": { "Prefix": "legacy/" },
+      "Expiration": { "Days": 365 }
+    },
+    {
+      "ID": "garde-fou-projects-400d",
+      "Status": "Enabled",
+      "Filter": { "Prefix": "projects/" },
+      "Expiration": { "Days": 400 }
+    },
+    {
+      "ID": "noncurrent-versions-90d",
+      "Status": "Enabled",
+      "Filter": { "Prefix": "" },
+      "NoncurrentVersionExpiration": { "NoncurrentDays": 90 }
+    },
+    {
+      "ID": "abort-incomplete-multipart",
+      "Status": "Enabled",
+      "Filter": { "Prefix": "" },
+      "AbortIncompleteMultipartUpload": { "DaysAfterInitiation": 3 }
+    }
+  ]
+}

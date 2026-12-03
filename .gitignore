@@ -1,0 +1,47 @@
+# OS / éditeur
+.DS_Store
+Thumbs.db
+*.swp
+.vscode/
+.idea/
+
+# Secrets — jamais versionnés
+.env
+.env.*
+!.env.example
+docs/credentials.md
+*.pem
+*.key
+*.p12
+id_rsa*
+keys/
+secrets/
+
+# Artefacts locaux
+.backups/
+restore-kit/
+*.sql.gz
+*.sql.gz.enc
+*.tar.zst
+*.dump
+bulles-vault.local.db
+bulles-vault.local.db-*
+preview.db
+
+# Node / SvelteKit
+node_modules/
+.svelte-kit/
+build/
+dist/
+coverage/
+vite.config.ts.timestamp-*
+
+# Logs / cache
+*.log
+.cache/
+.tmp/
+graft/
+
+# Tests
+test-results/
+playwright-report/
