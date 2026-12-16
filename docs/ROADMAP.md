@@ -6,7 +6,7 @@
 - [x] Cadrage initial & modèle de menace (`docs/CADRAGE.md`, `docs/THREAT_MODEL.md`)
 - [x] Socle validé sur `agencebulles-website` (`backup-r2.ts`, `backup-site-r2.ts`, `restore-oneclick.ts`, `backup-cli.ts`)
 - [x] Specs CLI universel, chiffrement/GFS et restauration (`docs/specs/SPEC-001..003`)
-- [ ] **⛔ STOP — Arbitrage stack finale** : TypeScript (`tsup` / `npm`) vs Rust (`cargo` / binaire natif)
+- [x] **Arbitrage stack finale** : **TypeScript (`tsup` / `npm`)** — binaire CLI `npx bulles-vault` (décision du 16/12/2026)
 
 ## Phase 3 — Noyau & Adaptateurs (MVP v0.2.0)
 - [ ] Extraire le cœur générique depuis `agencebulles-website` : `core/crypto`, `core/rotation`, `core/archive`, `core/config` (`vault.config.json`)
