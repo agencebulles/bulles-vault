@@ -1,20 +1,15 @@
 # Specs — Bulles Vault
 
-Les specs sont créées en phase 5, après validation du schéma de données.
-
-## Backlog de specs prévues
+## Catalogue des specs
 
 | ID | Titre | Dépend de | Statut |
 | --- | --- | --- | --- |
-| SPEC-001 | Registre projets/environnements + import Coolify | DATABASE | DRAFT à écrire |
-| SPEC-002 | Sauvegarde Turso + config + source + inventaire médias | SPEC-001 | à écrire |
-| SPEC-003 | Chiffrement, keyring et coffre de jetons | SPEC-001 | à écrire |
-| SPEC-004 | Restauration bleu/vert, vérification et rollback | SPEC-002, SPEC-003 | à écrire |
-| SPEC-005 | Console de secours (Worker) + kit hors ligne | SPEC-004 | à écrire |
-| SPEC-006 | Intégration admin Agence Bulles (lien/SSO) | SPEC-001 | à écrire |
+| [SPEC-001](SPEC-001-cli-et-adaptateurs.md) | CLI universel, `vault.config.json` & adaptateurs DB/S3 | — | Brouillon |
+| [SPEC-002](SPEC-002-chiffrement-et-rotation-gfs.md) | Chiffrement client AES-256-GCM & rotation GFS | SPEC-001 | Brouillon |
+| [SPEC-003](SPEC-003-restauration-verifiee.md) | Restauration vérifiée en un clic | SPEC-001, SPEC-002 | Brouillon |
+| SPEC-004 | Console web de supervision (optionnelle, v2) | SPEC-001..003 | Planifié |
 
 ## Règles
 
-- Toute création/modification d'une spec validée = `⛔ STOP` + validation humaine.
-- Chaque spec est accompagnée de `docs/tests/SCENARIOS-XXX.md` (format Purpose + étapes numérotées).
-- Écriture atomique : base locale `bulles-vault.local.db` + fichier Markdown.
+- Toute modification d'une spec validée = `⛔ STOP` + validation humaine.
+- Chaque spec implémentée est couverte par des tests unitaires et d'intégration dans `tests/`.
