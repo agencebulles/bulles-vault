@@ -1,20 +1,9 @@
-# Specs — Bulles Vault
+# Spécifications techniques — Bulles Vault
 
-Les specs sont créées en phase 5, après validation du schéma de données.
+> Spécifications du CLI Open Source universel multi-DB / multi-S3.
 
-## Backlog de specs prévues
-
-| ID | Titre | Dépend de | Statut |
-| --- | --- | --- | --- |
-| SPEC-001 | Registre projets/environnements + import Coolify | DATABASE | DRAFT à écrire |
-| SPEC-002 | Sauvegarde Turso + config + source + inventaire médias | SPEC-001 | à écrire |
-| SPEC-003 | Chiffrement, keyring et coffre de jetons | SPEC-001 | à écrire |
-| SPEC-004 | Restauration bleu/vert, vérification et rollback | SPEC-002, SPEC-003 | à écrire |
-| SPEC-005 | Console de secours (Worker) + kit hors ligne | SPEC-004 | à écrire |
-| SPEC-006 | Intégration admin Agence Bulles (lien/SSO) | SPEC-001 | à écrire |
-
-## Règles
-
-- Toute création/modification d'une spec validée = `⛔ STOP` + validation humaine.
-- Chaque spec est accompagnée de `docs/tests/SCENARIOS-XXX.md` (format Purpose + étapes numérotées).
-- Écriture atomique : base locale `bulles-vault.local.db` + fichier Markdown.
+| ID | Titre | Statut |
+| --- | --- | --- |
+| [SPEC-001](SPEC-001-cli-et-adaptateurs.md) | CLI universel, configuration `vault.config.json` & adaptateurs (`turso`, `sqlite`, `postgres`, `mysql`, `s3`) | Implémenté (v0.3.0) |
+| [SPEC-002](SPEC-002-chiffrement-et-rotation-gfs.md) | Chiffrement client AES-256-GCM (`ABK1`) & rotation GFS (`7/4/3`) | Implémenté (v0.3.0) |
+| [SPEC-003](SPEC-003-restauration-verifiee.md) | Restauration vérifiée en un clic & garde-fous | Implémenté (v0.3.0) |

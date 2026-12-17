@@ -1,22 +1,17 @@
-# Bulles Vault — Configuration
+# Bulles Vault — Configuration agent
 
-PORT=5180
-DEV_CMD=docker compose -f docker-compose.dev.yml up
-PREVIEW_CMD=docker compose -f docker-compose.preview.yml up --build
-HEALTH_CHECK=curl -sk -o /dev/null -w "%{http_code}" https://vault.test/api/health
-KILL_CMD=lsof -ti :5180 | xargs kill -9 2>/dev/null; echo "Port 5180 freed"
+BUILD_CMD=npm run build
+TEST_CMD=npm test
+CHECK_CMD=npm run check
+CLI_CMD=node dist/cli.js
 
 ## Démarrage rapide
 
 ```bash
-# Domaine local : https://vault.test (+ vault.local, vault.localhost)
-docker compose -f docker-compose.dev.yml up
-pgrep -f caddy >/dev/null || caddy run --config ~/.config/caddy/Caddyfile &
-curl -sk https://vault.test/api/health
+npm install
+npm run check
+node dist/cli.js --help
 ```
-
-Base locale : `file:bulles-vault.local.db` (direct, gitignoré). Aucun démon Turso en local.
-Accès de test : `docs/credentials.md` (local uniquement, jamais commité).
 
 ## Documentation — charger à la demande
 
@@ -24,58 +19,43 @@ Accès de test : `docs/credentials.md` (local uniquement, jamais commité).
 | --- | --- |
 | Cadrage, périmètre | `docs/CADRAGE.md` |
 | Stack, architecture, décisions | `docs/BLUEPRINT.md` |
-| Flux, API, composants | `docs/ARCHITECTURE.md` |
-| Arborescence R2, manifestes, rétention | `docs/R2_STORAGE.md` |
-| Schéma de données | `docs/DATABASE.md` |
-| Contrat d'intégration des projets | `docs/STANDARD_SAUVEGARDE.md` |
-| Sécurité, secrets, jetons | `docs/SECURITY.md` · `docs/THREAT_MODEL.md` |
-| Procédures et incidents | `docs/RUNBOOK.md` |
-| Registre des applications | `docs/PROJECTS.md` |
+| Flux, modules, adaptateurs | `docs/ARCHITECTURE.md` |
+| Arborescence S3/R2, rétention GFS | `docs/R2_STORAGE.md` |
+| Contrat de sauvegarde | `docs/STANDARD_SAUVEGARDE.md` |
+| Sécurité, chiffrement, menace | `docs/SECURITY.md` · `docs/THREAT_MODEL.md` |
+| Procédures et journal de restauration | `docs/RUNBOOK.md` |
+| Spécifications CLI | `docs/specs/README.md` |
 | Feuille de route | `docs/ROADMAP.md` |
 
 ## Agents autorisés
 
 - `lead-dev` : cadrage, code, tests, documentation
-- `ops-quality` : validation, Git, déploiement, RUNBOOK
-- `integrations` : Turso, R2, Coolify, GitHub, emails, webhooks
+- `ops-quality` : validation, Git, CI/CD, release npm/GitHub
+- `integrations` : Turso, S3/R2, PostgreSQL, MySQL
 
 ## Skills à charger selon la tâche
 
 | Tâche | Skill |
 | --- | --- |
-| Cadrage / refonte | `pwa-cadrage` |
 | Développement | `pwa-developpement` |
-| Design UI | `design-pwa-system` |
 | Validation / tests | `pwa-validation` |
-| Déploiement, R2, restore | `pwa-deploiement` |
-| API REST | `api-best-practices` |
 | Git / release | `shared-git-conventions` |
 | Indexation code | `shared-graft` |
 
 ## Jalons humains
 
-- fin de cadrage (phase 0) et de stack (phase 2) ;
-- schéma de données (phase 4) ;
-- toute restauration, rotation de clé, suppression d'artefact ;
-- déploiement staging/prod, merge `main`, tag, release.
+- toute restauration appliquée sur une base distante (`--apply --confirm-host`) ;
+- toute rotation de clé `VAULT_ENCRYPTION_KEY` ou suppression d'archive ;
+- merge `main`, tag `v*`, release GitHub / publication `npm`.
 
 Format : `⛔ STOP — validation humaine requise : <action> / <raison>`.
 
-## Scripts (cible)
+## Structure
 
-| Script | Rôle |
-| --- | --- |
-| `scripts/backup.ts` | sauvegarde d'un environnement (DB + config + source + inventaire médias) |
-| `scripts/restore.ts` | restauration bleu/vert + rollback |
-| `scripts/verify.ts` | vérification checksum + restauration éphémère |
-| `scripts/restore-kit.sh` | génère le kit hors ligne (binaire + runbook + manifestes) |
-
-## Structure (cible)
-
-```
-docs/        cadrage, blueprint, runbook, specs
-infra/       templates R2, Cloudflare, docker-compose
-scripts/     CLI sauvegarde / restauration / vérification
-src/         SvelteKit (adapter-node) — console Vault
-tests/       unitaires + intégration (adaptateurs)
+```text
+src/core/      chiffrement AES-256-GCM, rotation GFS, config Zod, tar.gz
+src/adapters/  adaptateurs DB (turso, sqlite, postgres, mysql) et stockage (s3)
+src/cli/       menu interactif (↑/↓) et sous-commandes CI
+tests/         tests unitaires & intégration Vitest
+docs/          architecture, sécurité, specs, runbook, roadmap
 ```
