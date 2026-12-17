@@ -26,7 +26,8 @@
 - [x] Real S3 integration test with MinIO runnable locally and in CI (`docker-compose.dev.yml`, `npm run test:minio`)
 - [x] Biome lint/format integrated into `npm run check` and CI
 - [x] GitHub Actions CI (lint, typecheck, tests, build — Ubuntu Node 20/22 + macOS 22, MinIO job, automated release on `v*` tags)
-- [ ] Publish public repository `guysilvere/bulles-vault` (badges, `npm publish` or GitHub Releases binaries)
+- [x] Publish public repository `guysilvere/bulles-vault` (https://github.com/guysilvere/bulles-vault)
+- [ ] Publish npm package (`NPM_TOKEN` secret) and badges / GitHub Releases binaries
 
 ## Phase 6 — Future extensions (v0.4+)
 - [ ] `mongodb` adapter (`mongodump` / `mongorestore`)
