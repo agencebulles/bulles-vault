@@ -16,6 +16,5 @@
 
 ## 2. Next steps (Publication & v0.4+)
 
-1. Merge the `testing` → `main` Pull Request, tag `v0.3.0` and publish the GitHub / npm release (`release.yml` workflow).
-2. Make the `guysilvere/bulles-vault` repository public (badges, release notes `docs/release-notes-v0.3.0.md`).
-3. v0.4+ extensions: `mongodb` adapter (`mongodump` / `mongorestore`), webhook notifications (Discord / Slack / e-mail), `verify --all`, `vault clean`.
+1. ✅ v0.3.0 tagged and GitHub Release published; repository public at https://github.com/guysilvere/bulles-vault. Remaining: add `NPM_TOKEN` secret to enable `npm publish` on next tag, add README badges.
+2. v0.4+ extensions: `mongodb` adapter (`mongodump` / `mongorestore`), webhook notifications (Discord / Slack / e-mail), `verify --all`, `vault clean` (Issues #9–#12).
