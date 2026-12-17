@@ -6,6 +6,7 @@ Version anglaise (principale) : [CHANGELOG.md](CHANGELOG.md).
 ## [Unreleased]
 
 ### Ajouté
+- Guide utilisateur complet et exhaustif : `USER GUIDE.md` (anglais) et `USER GUIDE.fr.md` (français), référencés depuis le README.
 - CLI et documentation bilingues : l'anglais devient la langue principale, le français reste disponible via `--lang fr` ou `VAULT_LANG=fr` ; tous les messages, aides, menus et erreurs utilisateur proviennent du catalogue `src/i18n.ts`.
 - Documentation principale en anglais dans `docs/` et `docs/specs/`, miroirs français dans `docs/fr/` ; `README.md` (EN) + `README.fr.md` (FR), `CONTRIBUTING.md` (EN) + `CONTRIBUTING.fr.md` (FR), `CHANGELOG.md` (EN) + `CHANGELOG.fr.md` (FR).
 - Spécifications renommées avec des noms de fichiers anglais : `SPEC-001-cli-and-adapters.md`, `SPEC-002-encryption-and-gfs-rotation.md`, `SPEC-003-verified-restore.md`.

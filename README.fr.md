@@ -87,6 +87,7 @@ docker compose -f docker-compose.dev.yml down
 
 ## Documentation
 
+- [USER GUIDE.fr.md](<USER GUIDE.fr.md>) — guide utilisateur complet et exhaustif
 - [docs/fr/ROADMAP.md](docs/fr/ROADMAP.md) — feuille de route & jalons
 - [docs/fr/specs/README.md](docs/fr/specs/README.md) — spécifications techniques (`SPEC-001` à `SPEC-003`)
 - [docs/fr/SECURITY.md](docs/fr/SECURITY.md) & [docs/fr/THREAT_MODEL.md](docs/fr/THREAT_MODEL.md) — sécurité & STRIDE

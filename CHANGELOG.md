@@ -6,6 +6,7 @@ French version: [CHANGELOG.fr.md](CHANGELOG.fr.md).
 ## [Unreleased]
 
 ### Added
+- Complete exhaustive user guide: `USER GUIDE.md` (English) and `USER GUIDE.fr.md` (French), linked from README.
 - Bilingual CLI and documentation: English is now the primary language, French remains available via `--lang fr` or `VAULT_LANG=fr`; all user-facing messages, help, menu and errors come from the `src/i18n.ts` catalog.
 - English primary docs in `docs/` and `docs/specs/`, French mirrors in `docs/fr/`; `README.md` (EN) + `README.fr.md` (FR), `CONTRIBUTING.md` (EN) + `CONTRIBUTING.fr.md` (FR), `CHANGELOG.md` (EN) + `CHANGELOG.fr.md` (FR).
 - Renamed specifications to English filenames: `SPEC-001-cli-and-adapters.md`, `SPEC-002-encryption-and-gfs-rotation.md`, `SPEC-003-verified-restore.md`.

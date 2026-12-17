@@ -17,6 +17,7 @@ node dist/cli.js --help
 
 | Sujet | Fichier |
 | --- | --- |
+| Guide utilisateur complet | `USER GUIDE.md` (EN) · `USER GUIDE.fr.md` (FR) |
 | Cadrage, périmètre | `docs/CADRAGE.md` |
 | Stack, architecture, décisions | `docs/BLUEPRINT.md` |
 | Flux, modules, adaptateurs | `docs/ARCHITECTURE.md` |
