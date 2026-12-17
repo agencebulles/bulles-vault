@@ -9,9 +9,10 @@
 - **Multi-bases (`DatabaseAdapter`)** : `turso` (libSQL), `sqlite`, `postgres` (`pg_dump`/`pg_restore`), `mysql`/`mariadb` (`mysqldump`/`mysql`), `none`.
 - **Multi-stockage S3 (`StorageAdapter`)** : Cloudflare R2, AWS S3, Backblaze B2, Scaleway, MinIO.
 - **Double usage** : menu interactif au clavier (`↑`/`↓` + `Entrée`) pour l'humain, et commandes CI non-interactives pour GitHub Actions / cron.
+- **Streaming** : gzip/chiffrement `ABK1` côté client et upload multipart S3 sans buffer complet en mémoire ; journal d'audit JSONL.
 
-## 2. Prochaines étapes (Publication & v0.3+)
+## 2. Prochaines étapes (Publication & v0.4+)
 
-1. Ouvrir la Pull Request `testing` → `main` et tagger `v0.2.0`.
-2. Publier le dépôt public `guysilvere/bulles-vault` et le package `npm` (workflow `release.yml`).
-3. Extensions v0.3+ : adaptateur `mongodb` (`mongodump` / `mongorestore`) et notifications webhooks (Discord / Slack / e-mail).
+1. Merger la Pull Request `testing` → `main`, tagger `v0.3.0` et publier la release GitHub / npm (workflow `release.yml`).
+2. Passer le dépôt `guysilvere/bulles-vault` en public (badges, notes de release `docs/release-notes-v0.3.0.md`).
+3. Extensions v0.4+ : adaptateur `mongodb` (`mongodump` / `mongorestore`), notifications webhooks (Discord / Slack / e-mail), `verify --all`, `vault clean`.

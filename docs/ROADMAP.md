@@ -17,7 +17,7 @@
 ## Phase 4 — CLI interactif & Restauration 1-clic
 - [x] Menu terminal interactif (`↑`/`↓` + `Entrée`) : backup complet/DB/fichiers, lister, restaurer, supprimer, simuler (`--skip-upload`)
 - [x] Mode CI non-interactif (`vault backup --ci`, `vault restore`, `vault list`, `vault verify`, `vault prune`)
-- [x] Vérification d'intégrité systématique + journalisation `RUNBOOK.md`
+- [x] Vérification d'intégrité systématique + journal d'audit JSONL (`<out-dir>/audit.jsonl`)
 
 ## Phase 5 — Qualité, Open Source & Publication GitHub
 - [x] Tests unitaires & intégration (crypto stream/buffer, rotation GFS, config, mocks S3, adaptateur SQLite, archive/tar, doctor, CLI)
@@ -26,6 +26,6 @@
 - [x] CI GitHub Actions (lint, typecheck, tests, build — Ubuntu Node 20/22 + macOS 22, job MinIO, release automatisée sur tag `v*`)
 - [ ] Publication du dépôt public `guysilvere/bulles-vault` (badges, `npm publish` ou binaires GitHub Releases)
 
-## Phase 6 — Extensions futures (v0.3+)
+## Phase 6 — Extensions futures (v0.4+)
 - [ ] Adaptateur `mongodb` (`mongodump` / `mongorestore`)
 - [ ] Notifications webhooks (Discord / Slack / e-mail) sur échec ou succès
