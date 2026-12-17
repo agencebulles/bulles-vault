@@ -30,9 +30,7 @@ export type DatabaseDriver = z.infer<typeof DatabaseDriverSchema>;
 
 export const VaultConfigSchema = z.object({
   $schema: z.string().optional(),
-  project: z
-    .string()
-    .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'Le nom du projet doit être en kebab-case (ex. mon-saas)'),
+  project: z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'Le nom du projet doit être en kebab-case (ex. mon-saas)'),
   database: z
     .object({
       driver: DatabaseDriverSchema,

@@ -8,11 +8,11 @@ import { SqliteAdapter } from './sqlite.js';
 import { TursoAdapter } from './turso.js';
 import type { DatabaseAdapter } from './types.js';
 
-export type { DatabaseAdapter, DumpResult, RestoreOptions, VerifyResult } from './types.js';
 export { MysqlAdapter } from './mysql.js';
 export { PostgresAdapter } from './postgres.js';
 export { SqliteAdapter, verifySqliteDatabase } from './sqlite.js';
 export { TursoAdapter } from './turso.js';
+export type { DatabaseAdapter, DumpResult, RestoreOptions, VerifyResult } from './types.js';
 
 /** Résout l'adaptateur DB depuis la config et les variables d'environnement. Retourne `null` si `driver === 'none'`. */
 export function createDatabaseAdapter(dbConfig: VaultConfig['database']): DatabaseAdapter | null {

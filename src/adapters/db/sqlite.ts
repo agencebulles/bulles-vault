@@ -20,9 +20,7 @@ export async function verifySqliteDatabase(filePath: string): Promise<VerifyResu
       return { ok: false, details: `PRAGMA integrity_check échoué : ${verdict}` };
     }
 
-    const tbls = await client.execute(
-      "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'"
-    );
+    const tbls = await client.execute("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'");
     let rows = 0;
     for (const row of tbls.rows) {
       const name = String(row.name).replace(/"/g, '""');

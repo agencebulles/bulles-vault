@@ -49,7 +49,10 @@ export async function selectPrompt<T>(title: string, options: MenuOption<T>[]): 
   if (!process.stdin.isTTY || !process.stdout.isTTY) {
     const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
     console.log(`\n${C.bold}${title}${C.reset}`);
-    options.forEach((o, i) => console.log(`  ${i + 1}. ${o.label}${o.hint ? ` (${o.hint})` : ''}`));
+    for (let i = 0; i < options.length; i++) {
+      const o = options[i];
+      console.log(`  ${i + 1}. ${o.label}${o.hint ? ` (${o.hint})` : ''}`);
+    }
     const ans = await new Promise<string>((res) => rl.question('Choix (numéro, q pour quitter) : ', res));
     rl.close();
     if (ans.trim().toLowerCase() === 'q') return null;

@@ -5,6 +5,8 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnage [Se
 ## [Unreleased]
 
 ### Ajouté
+- Qualité : Biome (lint + format) intégré à `npm run check` et à la CI, matrice CI Ubuntu Node 20/22 + macOS Node 22, test d'intégration S3 réel MinIO (`npm run test:minio`, `docker-compose.dev.yml`, job CI dédié).
+- `forcePathStyle` automatique pour les endpoints locaux (`localhost`/`127.0.0.1`) ou via `S3_FORCE_PATH_STYLE=true` (MinIO).
 - Validation anti-traversée des archives `tar.gz` (chemins absolus, `..`, liens symboliques/durs sortants refusés avant extraction) et journal d'audit JSONL hors dépôt (`<out-dir>/audit.jsonl` ou `--audit-log`).
 - Upload unique par sauvegarde (`daily`) + copie serveur-side `CopyObject` vers `weekly`/`monthly` ; client S3 et listing mutualisés (1 `LIST` par sauvegarde et par `prune`).
 - Commande `vault doctor` (rapport lisible ou `--json`, exit 1 si échec) : config, clé, stockage S3, base de données et ancienneté des sauvegardes.
@@ -12,6 +14,10 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnage [Se
 - Parser d'arguments strict (`--flag=valeur`, options inconnues rejetées, arguments positionnels refusés), aide par sous-commande (`vault <cmd> --help` n'exécute rien), `-v/--version`.
 - Codes de sortie standardisés (0 ok, 1 erreur, 2 usage, 3 échec vérification) et `--dry-run` réel sur `backup`/`delete` (aucune écriture).
 - `--ci` / `--no-color` : couleurs désactivées hors TTY ou sur demande.
+
+### Outillage
+- Scripts `lint`, `format`, `test:minio` ; dépendance de dev `@biomejs/biome`.
+- Intégration MinIO locale documentée (image `alpine/minio:latest-release`, `user: 0:0` pour le volume).
 
 ### Modifié
 - `--dry-run` n'est plus un alias de `--skip-upload` ; `backup --dry-run` affiche cibles, clés GFS et rotation prévisionnelle.

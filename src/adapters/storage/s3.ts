@@ -103,6 +103,17 @@ export class S3StorageAdapter implements StorageAdapter {
   }
 }
 
+function isLocalEndpoint(endpoint: string): boolean {
+  try {
+    const host = new URL(endpoint).hostname;
+    return (
+      host === 'localhost' || host === '127.0.0.1' || host === 'host.docker.internal' || host.endsWith('.localhost')
+    );
+  } catch {
+    return false;
+  }
+}
+
 /** Construit un S3StorageAdapter à partir des variables d'environnement configurées. */
 export function createS3AdapterFromEnv(storage: VaultConfig['storage']): S3StorageAdapter {
   const endpoint = process.env[storage.endpointEnv] || process.env.R2_BACKUP_ENDPOINT;
@@ -120,11 +131,15 @@ export function createS3AdapterFromEnv(storage: VaultConfig['storage']): S3Stora
     throw new Error(`Variables S3/R2 manquantes : ${missing.join(', ')}`);
   }
 
+  const forcePathStyle =
+    process.env.S3_FORCE_PATH_STYLE === 'true' || process.env.S3_FORCE_PATH_STYLE === '1' || isLocalEndpoint(endpoint!);
+
   return new S3StorageAdapter({
     endpoint: endpoint!,
     bucket: bucket!,
     accessKeyId: accessKeyId!,
     secretAccessKey: secretAccessKey!,
-    region: storage.region
+    region: storage.region,
+    forcePathStyle
   });
 }

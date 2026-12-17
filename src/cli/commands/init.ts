@@ -6,10 +6,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {
   CONFIG_FILENAME,
-  DEFAULT_EXCLUDES,
-  writeConfig,
   type DatabaseDriver,
-  type VaultConfig
+  DEFAULT_EXCLUDES,
+  type VaultConfig,
+  writeConfig
 } from '../../core/config.js';
 import { generateEncryptionKey } from '../../core/crypto.js';
 import { getBoolFlag, getStringFlag, parseCommandArgs } from '../args.js';
@@ -25,7 +25,7 @@ function sanitizeProjectName(raw: string): string {
 }
 
 function githubWorkflowTemplate(driver: DatabaseDriver): string {
-  const needsToken = driver === 'turso' ? '\n          TURSO_AUTH_TOKEN: ${{ secrets.TURSO_AUTH_TOKEN }}' : '';
+  const needsToken = driver === 'turso' ? `\n          TURSO_AUTH_TOKEN: \${{ secrets.TURSO_AUTH_TOKEN }}` : '';
   const dbEnv = driver !== 'none' ? `\n          DATABASE_URL: \${{ secrets.DATABASE_URL }}${needsToken}` : '';
 
   return `name: Bulles Vault Backup
@@ -128,15 +128,20 @@ export async function runInit(argv: string[]): Promise<void> {
   console.log(`\n${C.green}✅ Configuration créée :${C.reset} ${configPath}`);
 
   const key = generateEncryptionKey();
-  console.log(`\n${C.bold}${C.yellow}🔐 Clé de chiffrement AES-256-GCM générée (à conserver dans votre gestionnaire de secrets) :${C.reset}`);
+  console.log(
+    `\n${C.bold}${C.yellow}🔐 Clé de chiffrement AES-256-GCM générée (à conserver dans votre gestionnaire de secrets) :${C.reset}`
+  );
   console.log(`   VAULT_ENCRYPTION_KEY=${key}\n`);
 
   let createWorkflow = getBoolFlag(parsed, 'github-actions');
   if (!nonInteractive && !createWorkflow) {
-    const wfChoice = await selectPrompt<boolean>('Générer le workflow GitHub Actions (.github/workflows/vault-backup.yml) ?', [
-      { label: 'Oui', hint: 'cron quotidien 03:00 UTC', value: true },
-      { label: 'Non', value: false }
-    ]);
+    const wfChoice = await selectPrompt<boolean>(
+      'Générer le workflow GitHub Actions (.github/workflows/vault-backup.yml) ?',
+      [
+        { label: 'Oui', hint: 'cron quotidien 03:00 UTC', value: true },
+        { label: 'Non', value: false }
+      ]
+    );
     createWorkflow = wfChoice === true;
   }
 

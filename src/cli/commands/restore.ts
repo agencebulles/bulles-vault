@@ -32,9 +32,7 @@ export async function runRestore(argv: string[]): Promise<void> {
   const confirmHost = getStringFlag(parsed, 'confirm-host');
   const interactive = getBoolFlag(parsed, 'interactive');
   const baseOutDir = path.resolve(getStringFlag(parsed, 'out-dir') ?? '.restore');
-  const auditLogPath = path.resolve(
-    getStringFlag(parsed, 'audit-log') ?? path.join(baseOutDir, 'audit.jsonl')
-  );
+  const auditLogPath = path.resolve(getStringFlag(parsed, 'audit-log') ?? path.join(baseOutDir, 'audit.jsonl'));
 
   const s3 = createS3AdapterFromEnv(config.storage);
   const entries = await listRemoteBackups(config, s3);
@@ -78,9 +76,7 @@ export async function runRestore(argv: string[]): Promise<void> {
       throw new Error(`Aucune sauvegarde pour le palier "${tier}".`);
     }
 
-    const dates = [...new Set(relevant.filter((e) => e.ref.tier === tier).map((e) => e.ref.date))]
-      .sort()
-      .reverse();
+    const dates = [...new Set(relevant.filter((e) => e.ref.tier === tier).map((e) => e.ref.date))].sort().reverse();
     if (!dateFilter) {
       if (dates.length > 1) {
         const chosenDate = await selectPrompt<string>(
@@ -104,9 +100,7 @@ export async function runRestore(argv: string[]): Promise<void> {
       }
     }
 
-    const selected = relevant.filter(
-      (e) => e.ref.tier === tier && (!dateFilter || e.ref.date === dateFilter)
-    );
+    const selected = relevant.filter((e) => e.ref.tier === tier && (!dateFilter || e.ref.date === dateFilter));
     if (selected.length === 0) {
       throw new Error(`Aucune archive trouvée (tier=${tier}, date=${dateFilter ?? '—'}).`);
     }
@@ -115,9 +109,7 @@ export async function runRestore(argv: string[]): Promise<void> {
     console.log(`  Palier : ${tier}`);
     console.log(`  Date   : ${dateFilter}`);
     for (const e of selected) {
-      console.log(
-        `  ${e.ref.kind.padEnd(8)} ${e.ref.key} ${C.dim}(${formatBytes(e.size)})${C.reset}`
-      );
+      console.log(`  ${e.ref.kind.padEnd(8)} ${e.ref.key} ${C.dim}(${formatBytes(e.size)})${C.reset}`);
     }
 
     const confirm = await selectPrompt<boolean>('Confirmer la restauration en mode sûr ?', [
@@ -151,12 +143,7 @@ export async function runRestore(argv: string[]): Promise<void> {
   }
 
   const pickEntry = (kind: 'database' | 'site') =>
-    entries.find(
-      (e) =>
-        e.ref.kind === kind &&
-        e.ref.tier === tier &&
-        (!dateFilter || e.ref.date === dateFilter)
-    );
+    entries.find((e) => e.ref.kind === kind && e.ref.tier === tier && (!dateFilter || e.ref.date === dateFilter));
 
   const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
   const restoreDir = path.join(baseOutDir, stamp);
@@ -227,5 +214,7 @@ export async function runRestore(argv: string[]): Promise<void> {
     restoreDir,
     entries: summary
   });
-  console.log(`\n${C.green}✅ Restauration vérifiée terminée (${apply ? 'appliquée' : 'mode sûr — aucune écriture prod'}).${C.reset}`);
+  console.log(
+    `\n${C.green}✅ Restauration vérifiée terminée (${apply ? 'appliquée' : 'mode sûr — aucune écriture prod'}).${C.reset}`
+  );
 }

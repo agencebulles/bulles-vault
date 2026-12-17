@@ -18,12 +18,7 @@ export function gzipDecompress(input: Buffer): Buffer {
 }
 
 /** Crée une archive `.tar.gz` avec exclusions standardisées. */
-export function createTarGz(
-  outPath: string,
-  include: string[],
-  exclude: string[],
-  cwd = process.cwd()
-): void {
+export function createTarGz(outPath: string, include: string[], exclude: string[], cwd = process.cwd()): void {
   const excludeFlags = exclude.map((pattern) => `--exclude=${pattern}`);
   const targets = include.length > 0 ? include : ['.'];
   execFileSync('tar', ['-czf', outPath, ...excludeFlags, ...targets], {

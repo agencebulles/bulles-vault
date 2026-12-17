@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
 import type { S3Client } from '@aws-sdk/client-s3';
+import { describe, expect, it } from 'vitest';
 import { S3StorageAdapter } from '../src/adapters/storage/s3.js';
 
 describe('adapters/storage/s3', () => {

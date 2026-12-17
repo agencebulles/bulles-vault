@@ -2,15 +2,16 @@
  * Commande `vault doctor` : diagnostic de bout en bout (config, clé, S3, DB, ancienneté des sauvegardes).
  * Codes de sortie : 0 si aucun contrôle en échec, 1 sinon (les avertissements restent en 0).
  */
+
+import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
-import { spawnSync } from 'node:child_process';
 import { createClient } from '@libsql/client';
-import type { StorageAdapter, StoredObject } from '../../adapters/storage/types.js';
 import { createS3AdapterFromEnv } from '../../adapters/storage/s3.js';
+import type { StorageAdapter, StoredObject } from '../../adapters/storage/types.js';
 import { loadConfig, type VaultConfig } from '../../core/config.js';
 import { parseEncryptionKey } from '../../core/crypto.js';
-import { normalizePrefix, parseBackupObjectKey, type BackupKind } from '../../core/rotation.js';
+import { type BackupKind, normalizePrefix, parseBackupObjectKey } from '../../core/rotation.js';
 import { getBoolFlag, getStringFlag, parseCommandArgs } from '../args.js';
 import { CliError } from '../errors.js';
 import { C } from '../ui.js';
@@ -45,7 +46,10 @@ function stampToDate(stamp: string): Date {
   );
 }
 
-function readEnvWithLegacy(config: VaultConfig, key: 'endpoint' | 'bucket' | 'accessKey' | 'secretKey'): string | undefined {
+function readEnvWithLegacy(
+  config: VaultConfig,
+  key: 'endpoint' | 'bucket' | 'accessKey' | 'secretKey'
+): string | undefined {
   const storage = config.storage;
   switch (key) {
     case 'endpoint':
@@ -129,11 +133,7 @@ function checkEncryptionKey(config: VaultConfig): DoctorCheck {
   }
 }
 
-function checkBackups(
-  config: VaultConfig,
-  objects: StoredObject[],
-  kinds: BackupKind[]
-): DoctorCheck[] {
+function checkBackups(config: VaultConfig, objects: StoredObject[], kinds: BackupKind[]): DoctorCheck[] {
   const checks: DoctorCheck[] = [];
   const now = Date.now();
 
@@ -151,13 +151,14 @@ function checkBackups(
 
     const ageHours = Math.max(0, (now - stampToDate(latest.stamp).getTime()) / 3_600_000);
     const rounded = Math.round(ageHours);
-    const status: CheckStatus =
-      ageHours > STALE_FAIL_HOURS ? 'fail' : ageHours > STALE_WARN_HOURS ? 'warn' : 'ok';
+    const status: CheckStatus = ageHours > STALE_FAIL_HOURS ? 'fail' : ageHours > STALE_WARN_HOURS ? 'warn' : 'ok';
     const suffix =
-      status === 'ok' ? `il y a ${rounded} h` : status === 'warn' ? `en retard (${rounded} h)` : `trop ancienne (${rounded} h)`;
-    checks.push(
-      check(`backup:${kind}`, status, `Dernière ${kind} : ${latest.stamp} (${latest.tier}), ${suffix}`)
-    );
+      status === 'ok'
+        ? `il y a ${rounded} h`
+        : status === 'warn'
+          ? `en retard (${rounded} h)`
+          : `trop ancienne (${rounded} h)`;
+    checks.push(check(`backup:${kind}`, status, `Dernière ${kind} : ${latest.stamp} (${latest.tier}), ${suffix}`));
   }
 
   return checks;

@@ -8,18 +8,49 @@ on:
 
 jobs:
   check:
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.os }}
     strategy:
+      fail-fast: false
       matrix:
-        node-version: [20, 22]
+        include:
+          - os: ubuntu-latest
+            node: 20
+          - os: ubuntu-latest
+            node: 22
+          - os: macos-latest
+            node: 22
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: ${{ matrix.node-version }}
+          node-version: ${{ matrix.node }}
           cache: npm
       - run: npm ci
+      - run: npm run lint
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
       - run: node dist/cli.js --help
+
+  integration-minio:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Start MinIO
+        run: |
+          docker run -d --name minio --user 0:0 -p 9000:9000 \
+            -e MINIO_ROOT_USER=minioadmin \
+            -e MINIO_ROOT_PASSWORD=minioadmin \
+            alpine/minio:latest-release server /data
+      - name: Test d'intégration S3 (MinIO)
+        env:
+          VAULT_IT_S3_ENDPOINT: http://127.0.0.1:9000
+          VAULT_IT_S3_BUCKET: vault-test
+          VAULT_IT_S3_ACCESS_KEY_ID: minioadmin
+          VAULT_IT_S3_SECRET_ACCESS_KEY: minioadmin
+        run: npm run test:minio

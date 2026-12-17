@@ -2,10 +2,9 @@
  * Commande `vault list` : inventaire des sauvegardes distantes sur S3/R2.
  */
 import { createS3AdapterFromEnv } from '../../adapters/storage/s3.js';
-import type { StoredObject } from '../../adapters/storage/types.js';
+import type { StorageAdapter, StoredObject } from '../../adapters/storage/types.js';
 import { loadConfig, type VaultConfig } from '../../core/config.js';
-import type { StorageAdapter } from '../../adapters/storage/types.js';
-import { normalizePrefix, parseBackupObjectKey, type BackupKind, type BackupRef } from '../../core/rotation.js';
+import { type BackupKind, type BackupRef, normalizePrefix, parseBackupObjectKey } from '../../core/rotation.js';
 import { getBoolFlag, getStringFlag, parseCommandArgs } from '../args.js';
 import { C, formatBytes } from '../ui.js';
 
@@ -35,10 +34,7 @@ export async function listRemoteBackups(
   return entries.sort((a, b) => (a.ref.stamp < b.ref.stamp ? 1 : a.ref.stamp > b.ref.stamp ? -1 : 0));
 }
 
-export async function fetchRemoteBackups(
-  configPath?: string,
-  kindFilter?: BackupKind
-): Promise<RemoteBackupEntry[]> {
+export async function fetchRemoteBackups(configPath?: string, kindFilter?: BackupKind): Promise<RemoteBackupEntry[]> {
   const { config } = loadConfig(configPath);
   const s3 = createS3AdapterFromEnv(config.storage);
   return listRemoteBackups(config, s3, kindFilter);
@@ -77,6 +73,8 @@ export async function runList(argv: string[]): Promise<void> {
   for (const { ref, size } of entries) {
     const kindBadge = ref.kind === 'database' ? `${C.cyan}DB  ${C.reset}` : `${C.pink}SITE${C.reset}`;
     const tierBadge = ref.tier.padEnd(7);
-    console.log(`  ${kindBadge}  ${C.bold}${tierBadge}${C.reset}  ${ref.stamp}  ${C.dim}${formatBytes(size).padStart(9)}  ${ref.key}${C.reset}`);
+    console.log(
+      `  ${kindBadge}  ${C.bold}${tierBadge}${C.reset}  ${ref.stamp}  ${C.dim}${formatBytes(size).padStart(9)}  ${ref.key}${C.reset}`
+    );
   }
 }

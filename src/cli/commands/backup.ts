@@ -8,9 +8,9 @@ import { createDatabaseAdapter } from '../../adapters/db/index.js';
 import { createS3AdapterFromEnv } from '../../adapters/storage/s3.js';
 import type { StorageAdapter } from '../../adapters/storage/types.js';
 import { createTarGz, gzipCompress } from '../../core/archive.js';
-import { loadConfig, type DatabaseDriver, type VaultConfig } from '../../core/config.js';
+import { type DatabaseDriver, loadConfig, type VaultConfig } from '../../core/config.js';
 import { encryptBuffer } from '../../core/crypto.js';
-import { isoStamp, normalizePrefix, planRotation, tierKeysFor, type BackupKind } from '../../core/rotation.js';
+import { type BackupKind, isoStamp, normalizePrefix, planRotation, tierKeysFor } from '../../core/rotation.js';
 import { getBoolFlag, getStringFlag, parseCommandArgs } from '../args.js';
 import { C, formatBytes } from '../ui.js';
 
@@ -26,7 +26,9 @@ function resolveEncryptionKey(config: VaultConfig, skipUpload: boolean): string 
   const key = process.env[config.encryption.keyEnv] || process.env.BACKUP_ENCRYPTION_KEY;
   if (key) return key;
   if (skipUpload) {
-    console.log(`${C.yellow}⚠️  ${config.encryption.keyEnv} absent — clé de simulation utilisée (--skip-upload).${C.reset}`);
+    console.log(
+      `${C.yellow}⚠️  ${config.encryption.keyEnv} absent — clé de simulation utilisée (--skip-upload).${C.reset}`
+    );
     return '0'.repeat(64);
   }
   throw new Error(`Clé de chiffrement absente : définissez ${config.encryption.keyEnv}`);
@@ -61,7 +63,9 @@ async function printDryRunPlan(
 
   const keyEnv = config.encryption.keyEnv;
   if (!process.env[keyEnv] && !process.env.BACKUP_ENCRYPTION_KEY) {
-    console.log(`\n${C.yellow}⚠️  Clé de chiffrement absente (${keyEnv}) — requise pour une sauvegarde réelle.${C.reset}`);
+    console.log(
+      `\n${C.yellow}⚠️  Clé de chiffrement absente (${keyEnv}) — requise pour une sauvegarde réelle.${C.reset}`
+    );
   }
 
   try {

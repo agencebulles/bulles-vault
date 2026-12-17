@@ -3,7 +3,7 @@
  */
 import { createS3AdapterFromEnv } from '../../adapters/storage/s3.js';
 import { loadConfig } from '../../core/config.js';
-import { normalizePrefix, planRotation, type BackupKind } from '../../core/rotation.js';
+import { type BackupKind, normalizePrefix, planRotation } from '../../core/rotation.js';
 import { getBoolFlag, getStringFlag, parseCommandArgs } from '../args.js';
 import { C } from '../ui.js';
 

@@ -2,8 +2,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { buildDoctorReport } from '../src/cli/commands/doctor.js';
 import type { StorageAdapter, StoredObject } from '../src/adapters/storage/types.js';
+import { buildDoctorReport } from '../src/cli/commands/doctor.js';
 import { isoStamp } from '../src/core/rotation.js';
 
 const VALID_KEY = 'a'.repeat(64);

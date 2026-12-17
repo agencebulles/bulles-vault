@@ -40,9 +40,7 @@ export class PostgresAdapter implements DatabaseAdapter {
       encoding: 'utf8',
       stdio: ['ignore', 'pipe', 'pipe']
     });
-    const entries = listOutput
-      .split('\n')
-      .filter((line) => line.trim() && !line.startsWith(';')).length;
+    const entries = listOutput.split('\n').filter((line) => line.trim() && !line.startsWith(';')).length;
     if (entries === 0) {
       return { ok: false, details: 'Archive PostgreSQL vide (aucune entrée pg_restore --list)' };
     }

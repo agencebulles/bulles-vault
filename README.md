@@ -63,7 +63,16 @@ TURSO_AUTH_TOKEN=...
 
 ```bash
 npm install
-npm run check   # typecheck + vitest + tsup build
+npm run check        # biome lint + typecheck + vitest + tsup build
+npm run lint         # Biome (lint + format check)
+npm run test:minio   # intégration S3 réelle (MinIO local requis)
+```
+
+Test d'intégration MinIO local :
+```bash
+docker compose -f docker-compose.dev.yml up -d
+VAULT_IT_S3_ENDPOINT=http://127.0.0.1:9000 npm run test:minio
+docker compose -f docker-compose.dev.yml down
 ```
 
 ## Documentation
