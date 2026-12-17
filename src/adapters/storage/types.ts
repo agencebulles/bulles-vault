@@ -13,4 +13,6 @@ export interface StorageAdapter {
   getObject(key: string): Promise<Buffer>;
   listObjects(prefix: string): Promise<StoredObject[]>;
   deleteObject(key: string): Promise<void>;
+  /** Copie serveur-side d'un objet vers une nouvelle clé (même bucket). */
+  copyObject(sourceKey: string, destKey: string): Promise<void>;
 }

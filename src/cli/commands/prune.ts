@@ -12,18 +12,13 @@ export async function runPrune(argv: string[]): Promise<void> {
   const { config } = loadConfig(getStringFlag(parsed, 'config'));
   const dryRun = getBoolFlag(parsed, 'dry-run');
   const s3 = createS3AdapterFromEnv(config.storage);
+  const prefix = `${normalizePrefix(config.storage.prefix)}${config.project}/`;
+  const objects = await s3.listObjects(prefix);
+  const keys = objects.map((o) => o.key);
 
   let totalDeleted = 0;
   for (const kind of ['database', 'site'] as BackupKind[]) {
-    const prefix = `${normalizePrefix(config.storage.prefix)}${config.project}/${kind}/`;
-    const objects = await s3.listObjects(prefix);
-    const deletions = planRotation(
-      objects.map((o) => o.key),
-      config.project,
-      kind,
-      config.retention,
-      config.storage.prefix
-    );
+    const deletions = planRotation(keys, config.project, kind, config.retention, config.storage.prefix);
 
     for (const del of deletions) {
       if (dryRun) {

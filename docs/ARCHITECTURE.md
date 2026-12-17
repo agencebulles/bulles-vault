@@ -3,9 +3,9 @@
 ## 1. Flux de sauvegarde (`vault backup`)
 
 ```text
-DatabaseAdapter.exportDump() ──▶ gzip (niveau 9) ──▶ AES-256-GCM (ABK1) ──▶ S3 putObject (daily/weekly/monthly)
+DatabaseAdapter.exportDump() ──▶ gzip ──▶ AES-256-GCM (ABK1) ──▶ S3 putObject (daily) ──▶ CopyObject (weekly/monthly)
                                                                                   │
-Files (tar.gz hors exclusions) ─────────────────────▶ AES-256-GCM (ABK1) ─────────┼──▶ Rotation GFS (planRotation)
+Files (tar.gz hors exclusions) ─────────────────────▶ AES-256-GCM (ABK1) ─────────┼──▶ Rotation GFS (1 LIST, planRotation)
 ```
 
 ## 2. Flux de restauration (`vault restore`)

@@ -17,7 +17,8 @@ function fakeStorage(objects: StoredObject[]): StorageAdapter {
     async listObjects() {
       return objects;
     },
-    async deleteObject() {}
+    async deleteObject() {},
+    async copyObject() {}
   };
 }
 

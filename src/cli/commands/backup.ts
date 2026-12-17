@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createDatabaseAdapter } from '../../adapters/db/index.js';
 import { createS3AdapterFromEnv } from '../../adapters/storage/s3.js';
+import type { StorageAdapter } from '../../adapters/storage/types.js';
 import { createTarGz, gzipCompress } from '../../core/archive.js';
 import { loadConfig, type DatabaseDriver, type VaultConfig } from '../../core/config.js';
 import { encryptBuffer } from '../../core/crypto.js';
@@ -95,34 +96,55 @@ async function printDryRunPlan(
   }
 }
 
-async function uploadAndRotate(
+/** Plan d'upload : un PUT unique (daily) puis copies serveur-side (weekly/monthly). */
+export function planUploadTargets(
+  now: Date,
+  stamp: string,
+  config: VaultConfig,
+  kind: BackupKind,
+  ext: string
+): { primary: string; copies: string[] } {
+  const targets = tierKeysFor(now, stamp, config.project, kind, ext, config.storage.prefix);
+  return {
+    primary: targets.daily,
+    copies: [targets.weekly, targets.monthly].filter((k): k is string => Boolean(k))
+  };
+}
+
+export async function uploadToTiers(
+  s3: StorageAdapter,
   config: VaultConfig,
   kind: BackupKind,
   payload: Buffer,
   now: Date,
   stamp: string,
-  ext: string,
+  ext: string
+): Promise<void> {
+  const { primary, copies } = planUploadTargets(now, stamp, config, kind, ext);
+  await s3.putObject(primary, payload);
+  console.log(`${C.green}☁️  Téléversé :${C.reset} ${primary}`);
+
+  for (const dest of copies) {
+    await s3.copyObject(primary, dest);
+    console.log(`${C.green}☁️  Copié (serveur-side) :${C.reset} ${dest}`);
+  }
+}
+
+/** Applique la rotation GFS avec un seul listing S3 pour tous les kinds téléversés. */
+export async function applyRotation(
+  s3: StorageAdapter,
+  config: VaultConfig,
+  kinds: BackupKind[],
   skipRotation: boolean
 ): Promise<void> {
-  const s3 = createS3AdapterFromEnv(config.storage);
-  const targets = tierKeysFor(now, stamp, config.project, kind, ext, config.storage.prefix);
-  const keys = [targets.daily, targets.weekly, targets.monthly].filter((k): k is string => Boolean(k));
+  if (skipRotation || kinds.length === 0) return;
 
-  for (const key of keys) {
-    await s3.putObject(key, payload);
-    console.log(`${C.green}☁️  Téléversé :${C.reset} ${key}`);
-  }
+  const prefix = `${normalizePrefix(config.storage.prefix)}${config.project}/`;
+  const objects = await s3.listObjects(prefix);
+  const keys = objects.map((o) => o.key);
 
-  if (!skipRotation) {
-    const prefix = `${normalizePrefix(config.storage.prefix)}${config.project}/${kind}/`;
-    const objects = await s3.listObjects(prefix);
-    const deletions = planRotation(
-      objects.map((o) => o.key),
-      config.project,
-      kind,
-      config.retention,
-      config.storage.prefix
-    );
+  for (const kind of kinds) {
+    const deletions = planRotation(keys, config.project, kind, config.retention, config.storage.prefix);
     for (const del of deletions) {
       await s3.deleteObject(del.key);
       console.log(`${C.dim}🗑️  Rotation GFS : supprimé ${del.key}${C.reset}`);
@@ -165,6 +187,8 @@ export async function runBackup(argv: string[]): Promise<void> {
 
   fs.mkdirSync(outDir, { recursive: true });
   const keyHex = resolveEncryptionKey(config, skipUpload);
+  const s3 = skipUpload ? null : createS3AdapterFromEnv(config.storage);
+  const uploadedKinds: BackupKind[] = [];
 
   console.log(`\n${C.bold}🔐 Sauvegarde [${config.project}] → ${stamp}${C.reset}`);
 
@@ -188,8 +212,9 @@ export async function runBackup(argv: string[]): Promise<void> {
         const encPath = `${dumpPath}.gz.enc`;
         fs.writeFileSync(encPath, encrypted);
         console.log(`${C.yellow}⏭️  --skip-upload : archive locale → ${encPath}${C.reset}`);
-      } else {
-        await uploadAndRotate(config, 'database', encrypted, now, stamp, adapter.extension, skipRotation);
+      } else if (s3) {
+        await uploadToTiers(s3, config, 'database', encrypted, now, stamp, adapter.extension);
+        uploadedKinds.push('database');
       }
     }
   }
@@ -208,9 +233,14 @@ export async function runBackup(argv: string[]): Promise<void> {
       const encPath = `${tarPath}.enc`;
       fs.writeFileSync(encPath, encrypted);
       console.log(`${C.yellow}⏭️  --skip-upload : archive locale → ${encPath}${C.reset}`);
-    } else {
-      await uploadAndRotate(config, 'site', encrypted, now, stamp, 'tar', skipRotation);
+    } else if (s3) {
+      await uploadToTiers(s3, config, 'site', encrypted, now, stamp, 'tar');
+      uploadedKinds.push('site');
     }
+  }
+
+  if (s3) {
+    await applyRotation(s3, config, uploadedKinds, skipRotation);
   }
 
   console.log(`\n${C.green}✅ Sauvegarde terminée.${C.reset}`);

@@ -3,7 +3,8 @@
  */
 import { createS3AdapterFromEnv } from '../../adapters/storage/s3.js';
 import type { StoredObject } from '../../adapters/storage/types.js';
-import { loadConfig } from '../../core/config.js';
+import { loadConfig, type VaultConfig } from '../../core/config.js';
+import type { StorageAdapter } from '../../adapters/storage/types.js';
 import { normalizePrefix, parseBackupObjectKey, type BackupKind, type BackupRef } from '../../core/rotation.js';
 import { getBoolFlag, getStringFlag, parseCommandArgs } from '../args.js';
 import { C, formatBytes } from '../ui.js';
@@ -14,12 +15,12 @@ export interface RemoteBackupEntry {
   lastModified?: Date;
 }
 
-export async function fetchRemoteBackups(
-  configPath?: string,
+/** Liste les sauvegardes distantes avec un client S3 et une config déjà chargés (un seul LIST). */
+export async function listRemoteBackups(
+  config: VaultConfig,
+  s3: StorageAdapter,
   kindFilter?: BackupKind
 ): Promise<RemoteBackupEntry[]> {
-  const { config } = loadConfig(configPath);
-  const s3 = createS3AdapterFromEnv(config.storage);
   const prefix = `${normalizePrefix(config.storage.prefix)}${config.project}/`;
   const objects: StoredObject[] = await s3.listObjects(prefix);
 
@@ -32,6 +33,15 @@ export async function fetchRemoteBackups(
   }
 
   return entries.sort((a, b) => (a.ref.stamp < b.ref.stamp ? 1 : a.ref.stamp > b.ref.stamp ? -1 : 0));
+}
+
+export async function fetchRemoteBackups(
+  configPath?: string,
+  kindFilter?: BackupKind
+): Promise<RemoteBackupEntry[]> {
+  const { config } = loadConfig(configPath);
+  const s3 = createS3AdapterFromEnv(config.storage);
+  return listRemoteBackups(config, s3, kindFilter);
 }
 
 export async function runList(argv: string[]): Promise<void> {

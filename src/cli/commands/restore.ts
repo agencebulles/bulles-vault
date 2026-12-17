@@ -12,7 +12,7 @@ import { decryptBuffer } from '../../core/crypto.js';
 import type { BackupKind, BackupTier } from '../../core/rotation.js';
 import { getBoolFlag, getStringFlag, parseCommandArgs } from '../args.js';
 import { C, formatBytes, selectPrompt } from '../ui.js';
-import { fetchRemoteBackups } from './list.js';
+import { listRemoteBackups } from './list.js';
 
 function appendRunbook(entry: string): void {
   const rbPath = path.resolve('docs/RUNBOOK.md');
@@ -39,8 +39,8 @@ export async function runRestore(argv: string[]): Promise<void> {
   const interactive = getBoolFlag(parsed, 'interactive');
   const baseOutDir = path.resolve(getStringFlag(parsed, 'out-dir') ?? '.restore');
 
-  const entries = await fetchRemoteBackups(configPath);
   const s3 = createS3AdapterFromEnv(config.storage);
+  const entries = await listRemoteBackups(config, s3);
 
   if (interactive) {
     const kinds: BackupKind[] = [];

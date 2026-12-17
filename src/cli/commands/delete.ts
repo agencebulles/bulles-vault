@@ -5,14 +5,15 @@ import { createS3AdapterFromEnv } from '../../adapters/storage/s3.js';
 import { loadConfig } from '../../core/config.js';
 import { getBoolFlag, getStringFlag, parseCommandArgs } from '../args.js';
 import { askInput, C, formatBytes, selectPrompt } from '../ui.js';
-import { fetchRemoteBackups } from './list.js';
+import { listRemoteBackups } from './list.js';
 
 export async function runDeleteInteractive(argv: string[]): Promise<void> {
   const parsed = parseCommandArgs(argv, 'delete');
   const configPath = getStringFlag(parsed, 'config');
   const dryRun = getBoolFlag(parsed, 'dry-run');
   const { config } = loadConfig(configPath);
-  const entries = await fetchRemoteBackups(configPath);
+  const s3 = createS3AdapterFromEnv(config.storage);
+  const entries = await listRemoteBackups(config, s3);
 
   if (entries.length === 0) {
     console.log(`${C.yellow}Aucune sauvegarde à supprimer.${C.reset}`);
@@ -42,7 +43,6 @@ export async function runDeleteInteractive(argv: string[]): Promise<void> {
     return;
   }
 
-  const s3 = createS3AdapterFromEnv(config.storage);
   await s3.deleteObject(targetKey);
   console.log(`${C.green}✅ Archive supprimée :${C.reset} ${targetKey}`);
 }

@@ -14,7 +14,7 @@ import type { BackupTier } from '../../core/rotation.js';
 import { getStringFlag, parseCommandArgs } from '../args.js';
 import { CliError } from '../errors.js';
 import { C } from '../ui.js';
-import { fetchRemoteBackups } from './list.js';
+import { listRemoteBackups } from './list.js';
 
 export async function runVerify(argv: string[]): Promise<void> {
   const parsed = parseCommandArgs(argv, 'verify');
@@ -26,8 +26,8 @@ export async function runVerify(argv: string[]): Promise<void> {
   }
 
   const tier = (getStringFlag(parsed, 'tier') as BackupTier | undefined) ?? 'daily';
-  const entries = await fetchRemoteBackups(configPath);
   const s3 = createS3AdapterFromEnv(config.storage);
+  const entries = await listRemoteBackups(config, s3);
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'bulles-vault-verify-'));
 
   try {

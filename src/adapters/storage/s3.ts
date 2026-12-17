@@ -2,6 +2,7 @@
  * Adaptateur S3 universel (Cloudflare R2, AWS S3, Backblaze B2, Scaleway, MinIO).
  */
 import {
+  CopyObjectCommand,
   DeleteObjectCommand,
   GetObjectCommand,
   ListObjectsV2Command,
@@ -89,6 +90,16 @@ export class S3StorageAdapter implements StorageAdapter {
 
   async deleteObject(key: string): Promise<void> {
     await this.client.send(new DeleteObjectCommand({ Bucket: this.bucket, Key: key }));
+  }
+
+  async copyObject(sourceKey: string, destKey: string): Promise<void> {
+    await this.client.send(
+      new CopyObjectCommand({
+        Bucket: this.bucket,
+        CopySource: encodeURIComponent(`${this.bucket}/${sourceKey}`),
+        Key: destKey
+      })
+    );
   }
 }
 

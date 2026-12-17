@@ -28,6 +28,14 @@ describe('adapters/storage/s3', () => {
           store.delete(String(cmd.input.Key));
           return {};
         }
+        if (name === 'CopyObjectCommand') {
+          const source = decodeURIComponent(String(cmd.input.CopySource));
+          const sourceKey = source.replace(/^test-bucket\//, '');
+          const buf = store.get(sourceKey);
+          if (!buf) throw new Error(`Source introuvable : ${sourceKey}`);
+          store.set(String(cmd.input.Key), buf);
+          return {};
+        }
         throw new Error(`Commande inattendue : ${name}`);
       }
     } as unknown as S3Client;
@@ -48,7 +56,12 @@ describe('adapters/storage/s3', () => {
     const downloaded = await s3.getObject('backups/demo/daily/db.enc');
     expect(downloaded.toString('utf8')).toBe('payload');
 
+    await s3.copyObject('backups/demo/daily/db.enc', 'backups/demo/weekly/db.enc');
+    expect((await s3.listObjects('backups/demo/')).map((o) => o.key)).toContain('backups/demo/weekly/db.enc');
+    expect((await s3.getObject('backups/demo/weekly/db.enc')).toString('utf8')).toBe('payload');
+
     await s3.deleteObject('backups/demo/daily/db.enc');
+    await s3.deleteObject('backups/demo/weekly/db.enc');
     expect(await s3.listObjects('backups/demo/')).toHaveLength(0);
   });
 });
