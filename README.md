@@ -2,7 +2,7 @@
 
 > Outil CLI open source et autonome pour **sauvegarder, chiffrer (AES-256-GCM), vérifier et restaurer en un clic** bases de données et fichiers vers tout stockage compatible S3 (Cloudflare R2, AWS S3, Backblaze B2, MinIO) — même si le site principal est hors ligne.
 
-- **Version** : `0.2.0`
+- **Version** : `0.3.0`
 - **Licence** : MIT
 - **Bases supportées** : Turso (libSQL), SQLite, PostgreSQL, MySQL/MariaDB
 - **Stockage** : tout bucket S3-compatible (Cloudflare R2, AWS S3, Backblaze B2, Scaleway, MinIO)
@@ -46,6 +46,8 @@ S3_BUCKET=my-backups
 S3_ACCESS_KEY_ID=...
 S3_SECRET_ACCESS_KEY=...
 VAULT_ENCRYPTION_KEY=<64-hex-chars> # openssl rand -hex 32
+# VAULT_GZIP_LEVEL=6                 # 1-9 (défaut 6)
+# S3_FORCE_PATH_STYLE=true           # auto pour localhost / MinIO
 
 # Selon le driver choisi dans vault.config.json :
 TURSO_DATABASE_URL=libsql://...

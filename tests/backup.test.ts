@@ -1,3 +1,6 @@
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { StorageAdapter, StoredObject } from '../src/adapters/storage/types.js';
 import { applyRotation, planUploadTargets, uploadToTiers } from '../src/cli/commands/backup.js';
@@ -29,7 +32,11 @@ function fakeStorage(objects: StoredObject[] = []) {
     },
     async copyObject(src, dest) {
       calls.copy.push([src, dest]);
-    }
+    },
+    async uploadFile(key) {
+      calls.put.push(key);
+    },
+    async downloadToFile() {}
   };
   return { storage, calls };
 }
@@ -48,7 +55,14 @@ describe('cli/backup (upload unique + copies serveur-side + rotation)', () => {
   it('un seul PUT puis copyObject pour chaque palier supérieur', async () => {
     const { storage, calls } = fakeStorage();
     const now = new Date('2026-12-06T03:00:00Z');
-    await uploadToTiers(storage, config, 'database', Buffer.from('payload'), now, '20261206-0300', 'sqlite');
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'vault-backup-'));
+    const payloadPath = path.join(tmpDir, 'payload.enc');
+    fs.writeFileSync(payloadPath, 'payload');
+    try {
+      await uploadToTiers(storage, config, 'database', payloadPath, now, '20261206-0300', 'sqlite');
+    } finally {
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    }
 
     expect(calls.put).toHaveLength(1);
     expect(calls.copy).toHaveLength(2);

@@ -7,9 +7,9 @@ import path from 'node:path';
 import { createDatabaseAdapter } from '../../adapters/db/index.js';
 import { createS3AdapterFromEnv } from '../../adapters/storage/s3.js';
 import type { StorageAdapter } from '../../adapters/storage/types.js';
-import { createTarGz, gzipCompress } from '../../core/archive.js';
+import { createTarGz, getGzipLevel } from '../../core/archive.js';
 import { type DatabaseDriver, loadConfig, type VaultConfig } from '../../core/config.js';
-import { encryptBuffer } from '../../core/crypto.js';
+import { encryptStreamToFile } from '../../core/crypto.js';
 import { type BackupKind, isoStamp, normalizePrefix, planRotation, tierKeysFor } from '../../core/rotation.js';
 import { getBoolFlag, getStringFlag, parseCommandArgs } from '../args.js';
 import { C, formatBytes } from '../ui.js';
@@ -119,13 +119,13 @@ export async function uploadToTiers(
   s3: StorageAdapter,
   config: VaultConfig,
   kind: BackupKind,
-  payload: Buffer,
+  filePath: string,
   now: Date,
   stamp: string,
   ext: string
 ): Promise<void> {
   const { primary, copies } = planUploadTargets(now, stamp, config, kind, ext);
-  await s3.putObject(primary, payload);
+  await s3.uploadFile(primary, filePath);
   console.log(`${C.green}☁️  Téléversé :${C.reset} ${primary}`);
 
   for (const dest of copies) {
@@ -202,23 +202,25 @@ export async function runBackup(argv: string[]): Promise<void> {
       const dumpPath = path.join(outDir, `db-${stamp}.${adapter.extension}`);
       console.log(`${C.dim}– Export base (${adapter.driver})…${C.reset}`);
       const dump = await adapter.exportDump(dumpPath);
-      const compressed = gzipCompress(fs.readFileSync(dump.filePath));
-      const encrypted = encryptBuffer(compressed, keyHex);
+      const encPath = `${dumpPath}.gz.enc`;
+      await encryptStreamToFile(fs.createReadStream(dump.filePath), encPath, keyHex, {
+        gzipLevel: getGzipLevel()
+      });
       fs.rmSync(dump.filePath, { force: true });
+      const size = fs.statSync(encPath).size;
 
       console.log(
-        `${C.cyan}📦 Base chiffrée :${C.reset} ${formatBytes(encrypted.length)}${
+        `${C.cyan}📦 Base chiffrée :${C.reset} ${formatBytes(size)}${
           dump.tables !== undefined ? ` (${dump.tables} tables, ${dump.rows} lignes)` : ''
         }`
       );
 
       if (skipUpload) {
-        const encPath = `${dumpPath}.gz.enc`;
-        fs.writeFileSync(encPath, encrypted);
         console.log(`${C.yellow}⏭️  --skip-upload : archive locale → ${encPath}${C.reset}`);
       } else if (s3) {
-        await uploadToTiers(s3, config, 'database', encrypted, now, stamp, adapter.extension);
+        await uploadToTiers(s3, config, 'database', encPath, now, stamp, adapter.extension);
         uploadedKinds.push('database');
+        fs.rmSync(encPath, { force: true });
       }
     }
   }
@@ -227,19 +229,19 @@ export async function runBackup(argv: string[]): Promise<void> {
     const tarPath = path.join(outDir, `site-${stamp}.tar.gz`);
     console.log(`${C.dim}– Archivage fichiers (tar.gz)…${C.reset}`);
     createTarGz(tarPath, config.files.include, config.files.exclude);
-    const tarBuf = fs.readFileSync(tarPath);
-    const encrypted = encryptBuffer(tarBuf, keyHex);
+    const encPath = `${tarPath}.enc`;
+    await encryptStreamToFile(fs.createReadStream(tarPath), encPath, keyHex);
     fs.rmSync(tarPath, { force: true });
+    const size = fs.statSync(encPath).size;
 
-    console.log(`${C.cyan}📦 Fichiers chiffrés :${C.reset} ${formatBytes(encrypted.length)}`);
+    console.log(`${C.cyan}📦 Fichiers chiffrés :${C.reset} ${formatBytes(size)}`);
 
     if (skipUpload) {
-      const encPath = `${tarPath}.enc`;
-      fs.writeFileSync(encPath, encrypted);
       console.log(`${C.yellow}⏭️  --skip-upload : archive locale → ${encPath}${C.reset}`);
     } else if (s3) {
-      await uploadToTiers(s3, config, 'site', encrypted, now, stamp, 'tar');
+      await uploadToTiers(s3, config, 'site', encPath, now, stamp, 'tar');
       uploadedKinds.push('site');
+      fs.rmSync(encPath, { force: true });
     }
   }
 

@@ -1,6 +1,10 @@
 /**
  * Adaptateur S3 universel (Cloudflare R2, AWS S3, Backblaze B2, Scaleway, MinIO).
  */
+
+import fs from 'node:fs';
+import { Readable } from 'node:stream';
+import { pipeline } from 'node:stream/promises';
 import {
   CopyObjectCommand,
   DeleteObjectCommand,
@@ -9,6 +13,7 @@ import {
   PutObjectCommand,
   S3Client
 } from '@aws-sdk/client-s3';
+import { Upload } from '@aws-sdk/lib-storage';
 import type { VaultConfig } from '../../core/config.js';
 import type { StorageAdapter, StoredObject } from './types.js';
 
@@ -99,6 +104,33 @@ export class S3StorageAdapter implements StorageAdapter {
         CopySource: encodeURIComponent(`${this.bucket}/${sourceKey}`),
         Key: destKey
       })
+    );
+  }
+
+  async uploadFile(key: string, filePath: string): Promise<void> {
+    const upload = new Upload({
+      client: this.client,
+      params: {
+        Bucket: this.bucket,
+        Key: key,
+        Body: fs.createReadStream(filePath),
+        ContentType: 'application/octet-stream'
+      },
+      queueSize: 4,
+      partSize: 5 * 1024 * 1024
+    });
+    await upload.done();
+  }
+
+  async downloadToFile(key: string, filePath: string): Promise<void> {
+    const res = await this.client.send(new GetObjectCommand({ Bucket: this.bucket, Key: key }));
+    if (!res.Body) {
+      throw new Error(`Objet S3 vide ou introuvable : ${key}`);
+    }
+    const web = res.Body.transformToWebStream();
+    await pipeline(
+      Readable.fromWeb(web as unknown as import('node:stream/web').ReadableStream<Uint8Array>),
+      fs.createWriteStream(filePath)
     );
   }
 }

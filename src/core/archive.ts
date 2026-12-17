@@ -7,6 +7,19 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import { gunzipSync, gzipSync } from 'node:zlib';
 
+export const DEFAULT_GZIP_LEVEL = 6;
+
+/** Niveau gzip configurable via VAULT_GZIP_LEVEL (1-9, défaut 6). */
+export function getGzipLevel(): number {
+  const raw = process.env.VAULT_GZIP_LEVEL;
+  if (raw === undefined || raw.trim() === '') return DEFAULT_GZIP_LEVEL;
+  const level = Number(raw);
+  if (!Number.isInteger(level) || level < 1 || level > 9) {
+    throw new Error(`VAULT_GZIP_LEVEL invalide : "${raw}" (entier entre 1 et 9 attendu)`);
+  }
+  return level;
+}
+
 /** Compresse un buffer en gzip niveau maximal (9). */
 export function gzipCompress(input: Buffer): Buffer {
   return gzipSync(input, { level: 9 });

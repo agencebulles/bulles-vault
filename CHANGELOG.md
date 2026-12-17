@@ -2,7 +2,7 @@
 
 Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnage [SemVer](https://semver.org/lang/fr/).
 
-## [Unreleased]
+## [0.3.0] - 2026-12-17
 
 ### Ajouté
 - Qualité : Biome (lint + format) intégré à `npm run check` et à la CI, matrice CI Ubuntu Node 20/22 + macOS Node 22, test d'intégration S3 réel MinIO (`npm run test:minio`, `docker-compose.dev.yml`, job CI dédié).
@@ -18,6 +18,12 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnage [Se
 ### Outillage
 - Scripts `lint`, `format`, `test:minio` ; dépendance de dev `@biomejs/biome`.
 - Intégration MinIO locale documentée (image `alpine/minio:latest-release`, `user: 0:0` pour le volume).
+
+### Modifié (streaming)
+- Compression gzip, chiffrement/déchiffrement `ABK1` et transferts S3 passent en streaming : plus de buffer complet en mémoire, empreinte indépendante de la taille des archives.
+- Gzip niveau configurable via `VAULT_GZIP_LEVEL` (1-9, défaut 6 au lieu de 9 fixe).
+- Upload S3 multipart (`@aws-sdk/lib-storage`, partSize 5 Mo) et téléchargement direct vers fichier pour `backup`, `restore` et `verify`.
+- Compatibilité ascendante conservée avec les archives `ABK1` existantes.
 
 ### Modifié
 - `--dry-run` n'est plus un alias de `--skip-upload` ; `backup --dry-run` affiche cibles, clés GFS et rotation prévisionnelle.

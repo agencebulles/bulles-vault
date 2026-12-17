@@ -113,11 +113,13 @@ describe.skipIf(!endpoint)('intégration MinIO (S3 réel)', () => {
         region: 'auto',
         forcePathStyle: true
       });
+      const payloadPath = path.join(tmpDir, 'payload.enc');
+      fs.writeFileSync(payloadPath, 'payload');
       await uploadToTiers(
         adapter,
         config,
         'database',
-        Buffer.from('payload'),
+        payloadPath,
         new Date('2026-12-06T03:00:00Z'),
         '20261206-0300',
         'sqlite'
@@ -129,12 +131,23 @@ describe.skipIf(!endpoint)('intégration MinIO (S3 réel)', () => {
       expect(weekly).toBeDefined();
       expect((await adapter.getObject(weekly!)).toString('utf8')).toBe('payload');
 
-      // 5. delete
+      // 5. uploadFile multipart (> 5 Mo) + downloadToFile streaming
+      const bigSource = path.join(tmpDir, 'big.bin');
+      const bigDest = path.join(tmpDir, 'big-downloaded.bin');
+      const big = Buffer.alloc(6 * 1024 * 1024, 7);
+      fs.writeFileSync(bigSource, big);
+      const bigKey = `it-backups/${project}/big.bin`;
+      await adapter.uploadFile(bigKey, bigSource);
+      await adapter.downloadToFile(bigKey, bigDest);
+      expect(fs.statSync(bigDest).size).toBe(big.length);
+      expect(fs.readFileSync(bigDest).equals(big)).toBe(true);
+
+      // 6. delete
       await adapter.deleteObject(weekly!);
       const afterDelete = (await adapter.listObjects(`it-backups/${project}/database/`)).map((o) => o.key);
       expect(afterDelete).toHaveLength(2);
 
-      // 6. nettoyage du préfixe de test
+      // 7. nettoyage du préfixe de test
       const all = await adapter.listObjects(`it-backups/${project}/`);
       for (const obj of all) {
         await adapter.deleteObject(obj.key);

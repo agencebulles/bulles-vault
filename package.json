@@ -1,6 +1,6 @@
 {
   "name": "bulles-vault",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Outil CLI open source et autonome pour sauvegarder, chiffrer (AES-256-GCM), vérifier et restaurer bases de données et fichiers vers tout stockage S3.",
   "license": "MIT",
   "type": "module",
@@ -47,6 +47,7 @@
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.700.0",
+    "@aws-sdk/lib-storage": "^3.1193.0",
     "@libsql/client": "^0.14.0",
     "dotenv": "^16.4.7",
     "zod": "^3.24.1"

@@ -2,9 +2,16 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { gzipSync } from 'node:zlib';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { appendAuditLog } from '../src/cli/audit.js';
-import { assertSafeTarGz, createTarGz, extractTarGz, verifyTarGz } from '../src/core/archive.js';
+import {
+  assertSafeTarGz,
+  createTarGz,
+  DEFAULT_GZIP_LEVEL,
+  extractTarGz,
+  getGzipLevel,
+  verifyTarGz
+} from '../src/core/archive.js';
 
 function tarHeader(name: string, size: number, typeflag = '0', linkname = ''): Buffer {
   const buf = Buffer.alloc(512);
@@ -45,6 +52,7 @@ beforeEach(() => {
   tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'vault-archive-'));
 });
 afterEach(() => {
+  vi.unstubAllEnvs();
   fs.rmSync(tmpDir, { recursive: true, force: true });
 });
 
@@ -117,5 +125,23 @@ describe('cli/audit (journal JSONL)', () => {
     expect(lines).toHaveLength(2);
     expect(JSON.parse(lines[0]).tier).toBe('daily');
     expect(JSON.parse(lines[1]).apply).toBe(true);
+  });
+});
+
+describe('core/archive (niveau gzip configurable)', () => {
+  it('utilise 6 par défaut et accepte 1-9', () => {
+    vi.stubEnv('VAULT_GZIP_LEVEL', '');
+    expect(getGzipLevel()).toBe(DEFAULT_GZIP_LEVEL);
+    vi.stubEnv('VAULT_GZIP_LEVEL', '9');
+    expect(getGzipLevel()).toBe(9);
+    vi.stubEnv('VAULT_GZIP_LEVEL', '1');
+    expect(getGzipLevel()).toBe(1);
+  });
+
+  it('rejette une valeur invalide', () => {
+    vi.stubEnv('VAULT_GZIP_LEVEL', '0');
+    expect(() => getGzipLevel()).toThrow(/VAULT_GZIP_LEVEL invalide/);
+    vi.stubEnv('VAULT_GZIP_LEVEL', 'abc');
+    expect(() => getGzipLevel()).toThrow(/VAULT_GZIP_LEVEL invalide/);
   });
 });

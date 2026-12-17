@@ -2,7 +2,7 @@
 
 - **Statut** : **CLI Open Source universel** en **TypeScript (`tsup` / `npm`)**, exécutable via `npx bulles-vault`.
 
-## 1. Architecture actuelle (`v0.2.0`)
+## 1. Architecture actuelle (`v0.3.0`)
 
 - **Autonome** : fonctionne même si l'application et son API sont totalement hors ligne.
 - **Zero-Knowledge Cloud** : compression `gzip`/`tar.gz` + chiffrement **AES-256-GCM côté client** (`ABK1`) avant envoi.

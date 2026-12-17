@@ -6,7 +6,9 @@
 
 - Algorithme : **AES-256-GCM** avec clé 256 bits (`VAULT_ENCRYPTION_KEY`, 64 car. hex).
 - Format binaire : `ABK1 (4) | IV (12) | AuthTag (16) | Ciphertext`.
-- Compression préalable : `gzip` niveau 9 (DB) ou `tar -czf` (fichiers).
+- Streaming : chiffrement/déchiffrement fichier par flux (l'AuthTag est écrit à l'offset 16 après la fin du flux), compatible avec le format buffer historique `ABK1`.
+- Compression préalable : `gzip` en streaming niveau configurable `VAULT_GZIP_LEVEL` (1-9, défaut 6) pour la DB, ou `tar -czf` pour les fichiers.
+- Transfert S3 : upload multipart en streaming (`@aws-sdk/lib-storage`, partSize 5 Mo) et téléchargement direct vers fichier ; aucune archive complète en mémoire.
 - Le fournisseur S3/R2 ne reçoit jamais de données non chiffrées.
 
 ## 2. Arborescence & rotation GFS

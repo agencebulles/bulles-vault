@@ -6,9 +6,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createDatabaseAdapter } from '../../adapters/db/index.js';
 import { createS3AdapterFromEnv } from '../../adapters/storage/s3.js';
-import { extractTarGz, gzipDecompress, verifyTarGz } from '../../core/archive.js';
+import { extractTarGz, verifyTarGz } from '../../core/archive.js';
 import { loadConfig } from '../../core/config.js';
-import { decryptBuffer } from '../../core/crypto.js';
+import { decryptFileToFile } from '../../core/crypto.js';
 import type { BackupKind, BackupTier } from '../../core/rotation.js';
 import { getBoolFlag, getStringFlag, parseCommandArgs } from '../args.js';
 import { appendAuditLog } from '../audit.js';
@@ -160,10 +160,15 @@ export async function runRestore(argv: string[]): Promise<void> {
     }
 
     console.log(`${C.dim}– Téléchargement DB : ${dbEntry.ref.key}${C.reset}`);
-    const encrypted = await s3.getObject(dbEntry.ref.key);
-    const plain = gzipDecompress(decryptBuffer(encrypted, keyHex));
+    const encPath = path.join(restoreDir, `db-${dbEntry.ref.stamp}.download.enc`);
+    await s3.downloadToFile(dbEntry.ref.key, encPath);
     const dbOutPath = path.join(restoreDir, `db-${dbEntry.ref.stamp}.${dbEntry.ref.ext}`);
-    fs.writeFileSync(dbOutPath, plain);
+    try {
+      await decryptFileToFile(encPath, dbOutPath, keyHex, { gunzip: true });
+    } finally {
+      fs.rmSync(encPath, { force: true });
+    }
+    const plainSize = fs.statSync(dbOutPath).size;
 
     const adapter = createDatabaseAdapter(config.database);
     if (adapter) {
@@ -171,7 +176,7 @@ export async function runRestore(argv: string[]): Promise<void> {
       if (!verify.ok) {
         throw new Error(`Vérification intégrité DB échouée : ${verify.details}`);
       }
-      console.log(`${C.green}✅ Intégrité DB :${C.reset} ${verify.details} (${formatBytes(plain.length)})`);
+      console.log(`${C.green}✅ Intégrité DB :${C.reset} ${verify.details} (${formatBytes(plainSize)})`);
       summary.push(`db=${dbEntry.ref.stamp} (${verify.details})`);
 
       if (apply) {
@@ -191,10 +196,14 @@ export async function runRestore(argv: string[]): Promise<void> {
     }
 
     console.log(`${C.dim}– Téléchargement fichiers : ${siteEntry.ref.key}${C.reset}`);
-    const encrypted = await s3.getObject(siteEntry.ref.key);
-    const tarBuf = decryptBuffer(encrypted, keyHex);
+    const encPath = path.join(restoreDir, `site-${siteEntry.ref.stamp}.download.enc`);
+    await s3.downloadToFile(siteEntry.ref.key, encPath);
     const tarPath = path.join(restoreDir, `site-${siteEntry.ref.stamp}.tar.gz`);
-    fs.writeFileSync(tarPath, tarBuf);
+    try {
+      await decryptFileToFile(encPath, tarPath, keyHex);
+    } finally {
+      fs.rmSync(encPath, { force: true });
+    }
 
     const fileCount = verifyTarGz(tarPath);
     const siteDir = path.join(restoreDir, 'site');

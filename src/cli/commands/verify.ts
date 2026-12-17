@@ -7,9 +7,9 @@ import os from 'node:os';
 import path from 'node:path';
 import { createDatabaseAdapter } from '../../adapters/db/index.js';
 import { createS3AdapterFromEnv } from '../../adapters/storage/s3.js';
-import { gzipDecompress, verifyTarGz } from '../../core/archive.js';
+import { verifyTarGz } from '../../core/archive.js';
 import { loadConfig } from '../../core/config.js';
-import { decryptBuffer } from '../../core/crypto.js';
+import { decryptFileToFile } from '../../core/crypto.js';
 import type { BackupTier } from '../../core/rotation.js';
 import { getStringFlag, parseCommandArgs } from '../args.js';
 import { CliError } from '../errors.js';
@@ -37,10 +37,10 @@ export async function runVerify(argv: string[]): Promise<void> {
       const dbEntry = entries.find((e) => e.ref.kind === 'database' && e.ref.tier === tier);
       if (dbEntry) {
         try {
-          const enc = await s3.getObject(dbEntry.ref.key);
-          const plain = gzipDecompress(decryptBuffer(enc, keyHex));
+          const encPath = path.join(tmpDir, 'verify-db.enc');
+          await s3.downloadToFile(dbEntry.ref.key, encPath);
           const dbPath = path.join(tmpDir, `verify.${dbEntry.ref.ext}`);
-          fs.writeFileSync(dbPath, plain);
+          await decryptFileToFile(encPath, dbPath, keyHex, { gunzip: true });
 
           const adapter = createDatabaseAdapter(config.database);
           if (adapter) {
@@ -62,10 +62,10 @@ export async function runVerify(argv: string[]): Promise<void> {
       const siteEntry = entries.find((e) => e.ref.kind === 'site' && e.ref.tier === tier);
       if (siteEntry) {
         try {
-          const enc = await s3.getObject(siteEntry.ref.key);
-          const tarBuf = decryptBuffer(enc, keyHex);
+          const encPath = path.join(tmpDir, 'verify-site.enc');
+          await s3.downloadToFile(siteEntry.ref.key, encPath);
           const tarPath = path.join(tmpDir, 'verify.tar.gz');
-          fs.writeFileSync(tarPath, tarBuf);
+          await decryptFileToFile(encPath, tarPath, keyHex);
           const count = verifyTarGz(tarPath);
           console.log(`${C.green}✅ Fichiers (${siteEntry.ref.stamp}) :${C.reset} tar.gz valide (${count} entrées)`);
           checked++;
