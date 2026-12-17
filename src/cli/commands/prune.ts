@@ -4,6 +4,7 @@
 import { createS3AdapterFromEnv } from '../../adapters/storage/s3.js';
 import { loadConfig } from '../../core/config.js';
 import { type BackupKind, normalizePrefix, planRotation } from '../../core/rotation.js';
+import { t } from '../../i18n.js';
 import { getBoolFlag, getStringFlag, parseCommandArgs } from '../args.js';
 import { C } from '../ui.js';
 
@@ -22,16 +23,14 @@ export async function runPrune(argv: string[]): Promise<void> {
 
     for (const del of deletions) {
       if (dryRun) {
-        console.log(`${C.yellow}[dry-run] À supprimer :${C.reset} ${del.key}`);
+        console.log(`${C.yellow}${t('prune.dryRunLine', { key: del.key })}${C.reset}`);
       } else {
         await s3.deleteObject(del.key);
-        console.log(`${C.dim}🗑️  Supprimé : ${del.key}${C.reset}`);
+        console.log(`${C.dim}🗑️  ${t('prune.deleted', { key: del.key })}${C.reset}`);
       }
       totalDeleted++;
     }
   }
 
-  console.log(
-    `${C.green}✅ Rotation GFS terminée :${C.reset} ${totalDeleted} archive(s) ${dryRun ? 'à purger' : 'purgée(s)'}.`
-  );
+  console.log(`${C.green}✅ ${t(dryRun ? 'prune.doneDry' : 'prune.donePurged', { count: totalDeleted })}${C.reset}`);
 }

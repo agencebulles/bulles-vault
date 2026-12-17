@@ -1,44 +1,51 @@
 # Bulles Vault
 
-> Outil CLI open source et autonome pour **sauvegarder, chiffrer (AES-256-GCM), vérifier et restaurer en un clic** bases de données et fichiers vers tout stockage compatible S3 (Cloudflare R2, AWS S3, Backblaze B2, MinIO) — même si le site principal est hors ligne.
+> English | [Français](README.fr.md)
 
-- **Version** : `0.3.0`
-- **Licence** : MIT
-- **Bases supportées** : Turso (libSQL), SQLite, PostgreSQL, MySQL/MariaDB
-- **Stockage** : tout bucket S3-compatible (Cloudflare R2, AWS S3, Backblaze B2, Scaleway, MinIO)
+> Standalone open-source CLI to **back up, encrypt (AES-256-GCM), verify and restore in one click** databases and files to any S3-compatible storage (Cloudflare R2, AWS S3, Backblaze B2, MinIO) — even when the main site is offline.
 
-## Démarrage rapide
+- **Version**: `0.3.0`
+- **License**: MIT
+- **Supported databases**: Turso (libSQL), SQLite, PostgreSQL, MySQL/MariaDB
+- **Storage**: any S3-compatible bucket (Cloudflare R2, AWS S3, Backblaze B2, Scaleway, MinIO)
+- **Interface language**: English (default) or French (`--lang fr` / `VAULT_LANG=fr`)
+
+## Quick start
 
 ```bash
-# Initialiser un projet (génère vault.config.json + clé AES-256 + workflow CI)
+# Initialize a project (generates vault.config.json + AES-256 key + CI workflow)
 npx bulles-vault init
 
-# Lancer le menu interactif (flèches ↑/↓ + Entrée)
+# Launch the interactive menu (↑/↓ arrows + Enter)
 npx bulles-vault
 
-# Mode CI / automatisation
+# CI / automation mode
 npx bulles-vault backup --ci
-npx bulles-vault backup --dry-run          # plan sans écriture ni upload
+npx bulles-vault backup --dry-run          # plan without writing or uploading
 npx bulles-vault list
-npx bulles-vault verify --tier daily       # exit 3 si échec
+npx bulles-vault verify --tier daily       # exit 3 on failure
 npx bulles-vault restore --tier daily
 npx bulles-vault prune --dry-run
 
-# Diagnostic (config, clé, S3, DB, ancienneté des sauvegardes)
+# Diagnostics (config, key, S3, DB, backup freshness)
 npx bulles-vault doctor
 npx bulles-vault doctor --json
 
-# Restauration guidée (palier, date, récapitulatif, confirmation)
+# Guided restore (tier, date, summary, confirmation)
 npx bulles-vault restore --interactive
 
-# Aide et version
+# Help and version
 npx bulles-vault --version
-npx bulles-vault backup --help             # aide par commande (n'exécute rien)
+npx bulles-vault backup --help             # per-command help (executes nothing)
+
+# French interface
+npx bulles-vault --lang fr
+VAULT_LANG=fr npx bulles-vault doctor
 ```
 
-Codes de sortie : `0` ok · `1` erreur · `2` usage · `3` échec de vérification.
+Exit codes: `0` ok · `1` error · `2` usage · `3` verification failure.
 
-## Variables d'environnement
+## Environment variables
 
 ```bash
 S3_ENDPOINT=https://<account-id>.r2.cloudflarestorage.com
@@ -46,31 +53,32 @@ S3_BUCKET=my-backups
 S3_ACCESS_KEY_ID=...
 S3_SECRET_ACCESS_KEY=...
 VAULT_ENCRYPTION_KEY=<64-hex-chars> # openssl rand -hex 32
-# VAULT_GZIP_LEVEL=6                 # 1-9 (défaut 6)
-# S3_FORCE_PATH_STYLE=true           # auto pour localhost / MinIO
+# VAULT_GZIP_LEVEL=6                 # 1-9 (default 6)
+# S3_FORCE_PATH_STYLE=true           # automatic for localhost / MinIO
+# VAULT_LANG=en                      # en (default) | fr
 
-# Selon le driver choisi dans vault.config.json :
+# Depending on the driver configured in vault.config.json:
 TURSO_DATABASE_URL=libsql://...
 TURSO_AUTH_TOKEN=...
-# ou DATABASE_URL=postgres://... | mysql://... | file:local.db
+# or DATABASE_URL=postgres://... | mysql://... | file:local.db
 ```
 
-## Sécurité
+## Security
 
-- **Zero-Knowledge Cloud** : compression `gzip`/`tar.gz` + chiffrement **AES-256-GCM** côté client (`ABK1`) avant envoi.
-- **Restauration sûre par défaut** : `vault restore` extrait et vérifie dans `.restore/<timestamp>/` sans toucher à la production. L'option `--apply` requiert `--confirm-host <hôte>` pour toute base distante.
-- **Rotation GFS** : 7 quotidiennes, 4 hebdomadaires (dimanche), 3 mensuelles (1er dimanche du mois), configurable dans `vault.config.json`.
+- **Zero-Knowledge Cloud**: `gzip`/`tar.gz` compression + client-side **AES-256-GCM** encryption (`ABK1`) before upload.
+- **Safe restore by default**: `vault restore` extracts and verifies into `.restore/<timestamp>/` without touching production. `--apply` requires `--confirm-host <host>` for any remote database.
+- **GFS rotation**: 7 daily, 4 weekly (Sunday), 3 monthly (first Sunday of the month), configurable in `vault.config.json`.
 
-## Développement
+## Development
 
 ```bash
 npm install
 npm run check        # biome lint + typecheck + vitest + tsup build
 npm run lint         # Biome (lint + format check)
-npm run test:minio   # intégration S3 réelle (MinIO local requis)
+npm run test:minio   # real S3 integration (local MinIO required)
 ```
 
-Test d'intégration MinIO local :
+Local MinIO integration test:
 ```bash
 docker compose -f docker-compose.dev.yml up -d
 VAULT_IT_S3_ENDPOINT=http://127.0.0.1:9000 npm run test:minio
@@ -79,7 +87,11 @@ docker compose -f docker-compose.dev.yml down
 
 ## Documentation
 
-- [docs/ROADMAP.md](docs/ROADMAP.md) — feuille de route & jalons
-- [docs/specs/README.md](docs/specs/README.md) — spécifications techniques (`SPEC-001` à `SPEC-003`)
-- [docs/SECURITY.md](docs/SECURITY.md) & [docs/THREAT_MODEL.md](docs/THREAT_MODEL.md) — sécurité & STRIDE
-- [CONTRIBUTING.md](CONTRIBUTING.md) — guide de contribution open source
+- [USER GUIDE.md](<USER GUIDE.md>) — complete, exhaustive user guide
+- [docs/ROADMAP.md](docs/ROADMAP.md) — roadmap & milestones
+- [docs/specs/README.md](docs/specs/README.md) — technical specifications (`SPEC-001` to `SPEC-003`)
+- [docs/SECURITY.md](docs/SECURITY.md) & [docs/THREAT_MODEL.md](docs/THREAT_MODEL.md) — security & STRIDE
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — architecture & flows
+- [CONTRIBUTING.md](CONTRIBUTING.md) — open-source contribution guide
+
+French documentation: [README.fr.md](README.fr.md) · [docs/fr/](docs/fr/).

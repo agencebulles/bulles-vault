@@ -1,7 +1,9 @@
 /**
  * Factory d'adaptateurs de base de données selon `vault.config.json`.
  */
+
 import type { VaultConfig } from '../../core/config.js';
+import { t } from '../../i18n.js';
 import { MysqlAdapter } from './mysql.js';
 import { PostgresAdapter } from './postgres.js';
 import { SqliteAdapter } from './sqlite.js';
@@ -22,7 +24,7 @@ export function createDatabaseAdapter(dbConfig: VaultConfig['database']): Databa
 
   const url = process.env[dbConfig.urlEnv];
   if (!url) {
-    throw new Error(`Variable d'environnement ${dbConfig.urlEnv} absente pour le driver "${dbConfig.driver}"`);
+    throw new Error(t('common.errEnvVarMissing', { name: dbConfig.urlEnv, driver: dbConfig.driver }));
   }
 
   switch (dbConfig.driver) {
@@ -37,8 +39,8 @@ export function createDatabaseAdapter(dbConfig: VaultConfig['database']): Databa
     case 'mysql':
       return new MysqlAdapter(url);
     case 'mongodb':
-      throw new Error('Adaptateur "mongodb" prévu en v0.3+ (voir docs/ROADMAP.md)');
+      throw new Error(t('common.errMongodbPlanned'));
     default:
-      throw new Error(`Driver de base de données non supporté : ${String(dbConfig.driver)}`);
+      throw new Error(t('common.errDriverUnsupported', { driver: String(dbConfig.driver) }));
   }
 }

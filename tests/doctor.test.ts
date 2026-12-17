@@ -123,7 +123,7 @@ describe('cli/doctor', () => {
 
       const missing = await buildDoctorReport(cfg, { storage: fakeStorage([]) });
       expect(missing.ok).toBe(false);
-      expect(missing.checks.find((c) => c.id === 'backup:database')?.details).toContain('Aucune sauvegarde');
+      expect(missing.checks.find((c) => c.id === 'backup:database')?.details).toContain('No remote database backup');
     } finally {
       fs.rmSync(dir, { recursive: true, force: true });
     }

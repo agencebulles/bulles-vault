@@ -1,5 +1,7 @@
 # SPEC-001 — CLI universel, configuration & adaptateurs
 
+> [English](../../specs/SPEC-001-cli-and-adapters.md) | Français
+
 - **Statut** : Brouillon (v0.2.0 — pivot Open Source)
 - **Cible** : CLI autonome (`bulles-vault` / `vault`) utilisable sur tout projet, sans serveur web requis.
 
@@ -20,12 +22,13 @@
   - Lister les sauvegardes distantes (palier, date, taille)
   - Restaurer une sauvegarde : sélection guidée du palier et de la date, récapitulatif et confirmation (`vault restore --interactive`)
   - Diagnostic complet (`vault doctor`) : config, clé AES, variables et accès S3, connexion DB/binaire requis, ancienneté des dernières sauvegardes (alerte > 48 h, échec > 7 j ou absence)
-  - Supprimer une sauvegarde (double confirmation `SUPPRIMER`)
+  - Supprimer une sauvegarde (double confirmation `SUPPRIMER` / `DELETE`)
   - Tester en simulation locale (`--dry-run` / `--skip-upload`)
 - **Mode CI / script** : `vault backup`, `vault restore`, `vault list`, `vault verify`, `vault prune`, `vault delete`, `vault doctor`.
 - **Parser strict** : `--flag valeur` et `--flag=valeur`, `-h/--help` global et par commande, `-v/--version`, options inconnues rejetées (pas d'ignorance silencieuse), arguments positionnels refusés.
 - **`--dry-run`** : plan seul (cibles, clés GFS, rotation prévisionnelle) sans écriture locale ni upload ; distinct de `--skip-upload` (archive locale) et `--skip-rotation`.
 - **`--ci`** : logs plats sans couleur, aucun prompt ; `--no-color` équivalent couleur.
+- **Langue de l'interface** : anglais par défaut, français via `--lang fr` ou `VAULT_LANG=fr`.
 - **Codes de sortie** : `0` succès, `1` erreur d'exécution, `2` usage (option/commande/valeur invalide), `3` échec de vérification (`verify` : intégrité, archive absente).
 
 ## 3. Adaptateurs de base de données (`DatabaseAdapter`)

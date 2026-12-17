@@ -1,22 +1,24 @@
-# Sécurité — Bulles Vault
+# Security — Bulles Vault
 
-## 1. Chiffrement client (Zero-Knowledge Cloud)
+> English | [Français](fr/SECURITY.md)
 
-- **Algorithme** : AES-256-GCM authentifié.
-- **Format binaire (`ABK1`)** : `[ABK1 (4 o)][IV aléatoire (12 o)][AuthTag GCM (16 o)][Ciphertext]`.
-- **Clé** : 256 bits (64 caractères hexadécimaux) via `VAULT_ENCRYPTION_KEY`.
-- Le fournisseur S3/R2 ne reçoit jamais de données non chiffrées.
+## 1. Client-side encryption (Zero-Knowledge Cloud)
 
-## 2. Gestion des secrets
+- **Algorithm**: authenticated AES-256-GCM.
+- **Binary format (`ABK1`)**: `[ABK1 (4 B)][random IV (12 B)][GCM AuthTag (16 B)][Ciphertext]`.
+- **Key**: 256 bits (64 hexadecimal characters) via `VAULT_ENCRYPTION_KEY`.
+- The S3/R2 provider never receives unencrypted data.
 
-- Aucun secret n'est stocké dans `vault.config.json` (uniquement des **noms** de variables d'environnement).
-- Les archives de fichiers excluent par défaut `.env`, `.env.*`, `*.db`, `*.sqlite`, `.git`, `node_modules`.
-- Utiliser des clés S3/R2 avec permissions minimales sur le bucket de sauvegarde uniquement.
+## 2. Secret management
 
-## 3. Garde-fous de restauration
+- No secret is stored in `vault.config.json` (only environment variable **names**).
+- File archives exclude by default `.env`, `.env.*`, `*.db`, `*.sqlite`, `.git`, `node_modules`.
+- Use S3/R2 keys with minimal permissions on the backup bucket only.
 
-- `vault restore` n'écrit **jamais** en production par défaut : il extrait et vérifie dans `.restore/<timestamp>/`.
-- L'option `--apply` vers une base distante exige `--confirm-host <hôte>`.
-- La suppression distante via `vault delete` exige la saisie exacte de `SUPPRIMER`.
-- **Archives tar.gz** : avant toute extraction, refus des chemins absolus, des segments `..`, des séparateurs Windows et des liens symboliques/durs absolus ou remontant l'arborescence (`assertSafeTarGz`).
-- **Traçabilité** : chaque restauration est journalisée en JSONL dans `<out-dir>/audit.jsonl` (ou `--audit-log`), sans écriture dans le dépôt.
+## 3. Restore safeguards
+
+- `vault restore` **never** writes to production by default: it extracts and verifies into `.restore/<timestamp>/`.
+- The `--apply` option to a remote database requires `--confirm-host <host>`.
+- Remote deletion via `vault delete` requires typing the exact confirmation word (`DELETE` in English, `SUPPRIMER` in French).
+- **tar.gz archives**: before any extraction, absolute paths, `..` segments, Windows separators and absolute or upward symlinks/hardlinks are refused (`assertSafeTarGz`).
+- **Traceability**: each restore is logged as JSONL in `<out-dir>/audit.jsonl` (or `--audit-log`), without writing to the repository.

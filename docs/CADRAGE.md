@@ -1,21 +1,23 @@
-# Cadrage — Bulles Vault
+# Scoping — Bulles Vault
 
-## 1. Problème
+> English | [Français](fr/CADRAGE.md)
 
-- Les sauvegardes applicatives hébergées sur le même serveur que l'application tombent en panne en même temps qu'elle.
-- Chaque projet finit par dupliquer des scripts ad hoc de dump, compression, chiffrement et rotation, rarement testés en restauration.
+## 1. Problem
+
+- Application backups hosted on the same server as the application fail at the same time as the application.
+- Every project ends up duplicating ad-hoc dump, compression, encryption and rotation scripts, rarely tested for restore.
 
 ## 2. Solution
 
-- **Bulles Vault** est un CLI open source autonome (`npx bulles-vault`) qui fonctionne indépendamment de tout serveur web ou API applicative.
-- Il unifie :
-  - l'export multi-bases (`turso`, `sqlite`, `postgres`, `mysql`) ;
-  - l'archivage de fichiers (`tar.gz` avec exclusions standardisées) ;
-  - le chiffrement **AES-256-GCM côté client** avant envoi ;
-  - l'upload et la rotation **GFS** vers tout stockage compatible S3 ;
-  - la vérification d'intégrité et la restauration sûre dans `.restore/`.
+- **Bulles Vault** is a standalone open-source CLI (`npx bulles-vault`) that works independently of any web server or application API.
+- It unifies:
+  - multi-database export (`turso`, `sqlite`, `postgres`, `mysql`);
+  - file archiving (`tar.gz` with standardized exclusions);
+  - client-side **AES-256-GCM** encryption before upload;
+  - upload and **GFS** rotation to any S3-compatible storage;
+  - integrity verification and safe restore into `.restore/`.
 
-## 3. Périmètre
+## 3. Scope
 
-- **Inclus (v0.2.0)** : CLI interactif + mode CI, configuration `vault.config.json`, adaptateurs `turso`/`sqlite`/`postgres`/`mysql`/`s3`, tests Vitest, workflows GitHub Actions.
-- **Hors périmètre (v0.2.0)** : interface web, orchestration de déploiement ou gestion de serveurs.
+- **Included (v0.2.0)**: interactive CLI + CI mode, `vault.config.json` configuration, `turso`/`sqlite`/`postgres`/`mysql`/`s3` adapters, Vitest tests, GitHub Actions workflows.
+- **Out of scope (v0.2.0)**: web interface, deployment orchestration or server management.

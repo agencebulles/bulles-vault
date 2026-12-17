@@ -1,30 +1,33 @@
 # Architecture — Bulles Vault
 
-## 1. Flux de sauvegarde (`vault backup`)
+> English | [Français](fr/ARCHITECTURE.md)
+
+## 1. Backup flow (`vault backup`)
 
 ```text
-DatabaseAdapter.exportDump() ──▶ gzip stream ──▶ ABK1 stream ──▶ S3 upload multipart (daily) ──▶ CopyObject (weekly/monthly)
+DatabaseAdapter.exportDump() ──▶ gzip stream ──▶ ABK1 stream ──▶ S3 multipart upload (daily) ──▶ CopyObject (weekly/monthly)
                                                                                         │
-Files (tar.gz hors exclusions) ────────────────▶ ABK1 stream ───────────────────────────┼──▶ Rotation GFS (1 LIST, planRotation)
+Files (tar.gz excluding patterns) ──────────────▶ ABK1 stream ──────────────────────────┼──▶ GFS rotation (1 LIST, planRotation)
 ```
 
-## 2. Flux de restauration (`vault restore`)
+## 2. Restore flow (`vault restore`)
 
 ```text
-S3 listObjects ──▶ sélection (tier/date) ──▶ S3 downloadToFile ──▶ ABK1 decrypt stream (+ gunzip)
+S3 listObjects ──▶ selection (tier/date) ──▶ S3 downloadToFile ──▶ ABK1 decrypt stream (+ gunzip)
                                                                      │
       ┌──────────────────────────────────────────────────────────────┘
       ▼
-  verifyDump / verifyTarGz (bloquant si échec)
+  verifyDump / verifyTarGz (blocking on failure)
       │
-      ├── par défaut : extraction sûre dans .restore/<timestamp>/
-      └── --apply --confirm-host <host> : snapshot préalable + restauration cible
+      ├── default: safe extraction into .restore/<timestamp>/
+      └── --apply --confirm-host <host>: prior snapshot + target restore
 ```
 
 ## 3. Modules
 
-- `src/index.ts` : exports programmatiques (`core/*`, `adapters/*`).
-- `src/cli/index.ts` : routeur CLI et menu interactif.
-- `src/cli/commands/*` : implémentation de chaque sous-commande (dont `doctor`, `restore --interactive`).
-- `src/cli/args.ts` : parser strict + aide par commande ; `src/cli/audit.ts` : journal JSONL de restauration.
-- Streaming : `encryptStreamToFile` / `decryptFileToFile` (`core/crypto.ts`), `uploadFile` / `downloadToFile` (`adapters/storage/s3.ts`).
+- `src/i18n.ts`: bilingual message catalog (English default, French via `--lang fr` / `VAULT_LANG=fr`).
+- `src/index.ts`: programmatic exports (`core/*`, `adapters/*`).
+- `src/cli/index.ts`: CLI router and interactive menu.
+- `src/cli/commands/*`: implementation of each subcommand (including `doctor`, `restore --interactive`).
+- `src/cli/args.ts`: strict parser + per-command help; `src/cli/audit.ts`: restore JSONL log.
+- Streaming: `encryptStreamToFile` / `decryptFileToFile` (`core/crypto.ts`), `uploadFile` / `downloadToFile` (`adapters/storage/s3.ts`).

@@ -3,6 +3,7 @@
  */
 import { createS3AdapterFromEnv } from '../../adapters/storage/s3.js';
 import { loadConfig } from '../../core/config.js';
+import { t } from '../../i18n.js';
 import { getBoolFlag, getStringFlag, parseCommandArgs } from '../args.js';
 import { askInput, C, formatBytes, selectPrompt } from '../ui.js';
 import { listRemoteBackups } from './list.js';
@@ -16,12 +17,12 @@ export async function runDeleteInteractive(argv: string[]): Promise<void> {
   const entries = await listRemoteBackups(config, s3);
 
   if (entries.length === 0) {
-    console.log(`${C.yellow}Aucune sauvegarde à supprimer.${C.reset}`);
+    console.log(`${C.yellow}${t('delete.none')}${C.reset}`);
     return;
   }
 
   const targetKey = await selectPrompt(
-    'Sélectionner une archive à supprimer',
+    t('delete.selectPrompt'),
     entries.map((e) => ({
       label: `[${e.ref.kind}] ${e.ref.tier.padEnd(7)} ${e.ref.stamp}`,
       hint: `${formatBytes(e.size)} · ${e.ref.key}`,
@@ -32,17 +33,17 @@ export async function runDeleteInteractive(argv: string[]): Promise<void> {
   if (!targetKey) return;
 
   if (dryRun) {
-    console.log(`${C.yellow}[dry-run] Serait supprimé :${C.reset} ${targetKey}`);
+    console.log(`${C.yellow}${t('delete.dryRun', { key: targetKey })}${C.reset}`);
     return;
   }
 
-  console.log(`\n${C.red}${C.bold}⚠️  Suppression définitive :${C.reset} ${targetKey}`);
-  const confirmation = await askInput('Tapez exactement SUPPRIMER pour confirmer');
-  if (confirmation !== 'SUPPRIMER') {
-    console.log(`${C.yellow}Suppression annulée.${C.reset}`);
+  console.log(`\n${C.red}${C.bold}⚠️  ${t('delete.confirmTitle', { key: targetKey })}${C.reset}`);
+  const confirmation = await askInput(t('delete.confirmPrompt', { word: t('delete.confirmWord') }));
+  if (confirmation !== t('delete.confirmWord')) {
+    console.log(`${C.yellow}${t('delete.cancelled')}${C.reset}`);
     return;
   }
 
   await s3.deleteObject(targetKey);
-  console.log(`${C.green}✅ Archive supprimée :${C.reset} ${targetKey}`);
+  console.log(`${C.green}✅ ${t('delete.done', { key: targetKey })}${C.reset}`);
 }

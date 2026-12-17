@@ -1,28 +1,35 @@
-# Contribuer à Bulles Vault
+# Contributing to Bulles Vault
 
-Merci pour votre intérêt !
+> English | [Français](CONTRIBUTING.fr.md)
 
-## Prérequis
-- Cloner le dépôt et travailler sur une branche dédiée (`feat/...`, `fix/...`) — jamais directement sur `main`.
-- Respecter les commits conventionnels (`type(scope): résumé`).
+Thank you for your interest!
 
-## Développement & validation
+## Prerequisites
+- Clone the repository and work on a dedicated branch (`feat/...`, `fix/...`) — never directly on `main`.
+- Follow conventional commits (`type(scope): summary`).
+
+## Development & validation
 ```bash
 npm ci
 npm run check        # biome lint + typecheck + tests + build
-npm run format       # formatage Biome
+npm run format       # Biome formatting
 ```
 
-## Test d'intégration S3 (MinIO local)
+## S3 integration test (local MinIO)
 ```bash
 docker compose -f docker-compose.dev.yml up -d
 VAULT_IT_S3_ENDPOINT=http://127.0.0.1:9000 npm run test:minio
 docker compose -f docker-compose.dev.yml down
 ```
-- Sans `VAULT_IT_S3_ENDPOINT`, le test d'intégration est ignoré (`skipped`).
-- Endpoint local → `forcePathStyle` activé automatiquement (ou `S3_FORCE_PATH_STYLE=true`).
+- Without `VAULT_IT_S3_ENDPOINT`, the integration test is skipped.
+- Local endpoint → `forcePathStyle` enabled automatically (or `S3_FORCE_PATH_STYLE=true`).
 
-## Ajouter un adaptateur de base de données
-1. Implémenter l'interface `DatabaseAdapter` (`exportDump`, `verifyDump`, `restoreDump`) dans `src/adapters/db/`.
-2. Ajouter les tests unitaires associés dans `tests/`.
-3. Documenter la variable d'environnement attendue dans `README.md`.
+## Adding a database adapter
+1. Implement the `DatabaseAdapter` interface (`exportDump`, `verifyDump`, `restoreDump`) in `src/adapters/db/`.
+2. Add the matching unit tests in `tests/`.
+3. Document the expected environment variable in `README.md`.
+
+## Interface translations
+- The CLI and documentation are bilingual (English primary, French secondary).
+- CLI messages live in `src/i18n.ts` (`en` and `fr` catalogs must stay in sync).
+- English docs are in `docs/`, French mirrors in `docs/fr/`; keep both updated together.

@@ -7,6 +7,7 @@ import fs, { createReadStream, createWriteStream } from 'node:fs';
 import type { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { createGunzip, createGzip } from 'node:zlib';
+import { t } from '../i18n.js';
 
 const MAGIC = Buffer.from('ABK1');
 const IV_LEN = 12;
@@ -22,9 +23,7 @@ export function generateEncryptionKey(): string {
 export function parseEncryptionKey(hex: string): Buffer {
   const clean = hex.trim();
   if (!/^[0-9a-fA-F]{64}$/.test(clean)) {
-    throw new Error(
-      'Clé de chiffrement invalide : 64 caractères hexadécimaux requis (32 octets, ex. openssl rand -hex 32)'
-    );
+    throw new Error(t('common.errInvalidKey'));
   }
   return Buffer.from(clean, 'hex');
 }
@@ -41,7 +40,7 @@ export function encryptBuffer(plain: Buffer, keyHex: string): Buffer {
 /** Déchiffre un buffer au format ABK1 avec vérification d'authenticité GCM. */
 export function decryptBuffer(blob: Buffer, keyHex: string): Buffer {
   if (blob.length < HEADER_LEN || !blob.subarray(0, MAGIC.length).equals(MAGIC)) {
-    throw new Error('Archive non reconnue ou corrompue (en-tête ABK1 absent)');
+    throw new Error(t('common.errArchiveHeader'));
   }
   const key = parseEncryptionKey(keyHex);
   const iv = blob.subarray(MAGIC.length, MAGIC.length + IV_LEN);
@@ -115,7 +114,7 @@ export async function decryptFileToFile(
     fs.closeSync(fd);
   }
   if (read < HEADER_LEN || !header.subarray(0, MAGIC.length).equals(MAGIC)) {
-    throw new Error('Archive non reconnue ou corrompue (en-tête ABK1 absent)');
+    throw new Error(t('common.errArchiveHeader'));
   }
 
   const key = parseEncryptionKey(keyHex);

@@ -11,6 +11,7 @@ import { verifyTarGz } from '../../core/archive.js';
 import { loadConfig } from '../../core/config.js';
 import { decryptFileToFile } from '../../core/crypto.js';
 import type { BackupTier } from '../../core/rotation.js';
+import { t } from '../../i18n.js';
 import { getStringFlag, parseCommandArgs } from '../args.js';
 import { CliError } from '../errors.js';
 import { C } from '../ui.js';
@@ -22,7 +23,7 @@ export async function runVerify(argv: string[]): Promise<void> {
   const { config } = loadConfig(configPath);
   const keyHex = process.env[config.encryption.keyEnv] || process.env.BACKUP_ENCRYPTION_KEY;
   if (!keyHex) {
-    throw new Error(`Clé de chiffrement absente : définissez ${config.encryption.keyEnv}`);
+    throw new Error(t('common.errEncryptionKeyMissing', { env: config.encryption.keyEnv }));
   }
 
   const tier = (getStringFlag(parsed, 'tier') as BackupTier | undefined) ?? 'daily';
@@ -46,12 +47,14 @@ export async function runVerify(argv: string[]): Promise<void> {
           if (adapter) {
             const res = await adapter.verifyDump(dbPath);
             if (!res.ok) throw new Error(res.details);
-            console.log(`${C.green}✅ DB (${dbEntry.ref.stamp}) :${C.reset} ${res.details}`);
+            console.log(
+              `${C.green}✅ ${t('verify.okDb', { stamp: dbEntry.ref.stamp, details: res.details })}${C.reset}`
+            );
             checked++;
           }
         } catch (err) {
           throw new CliError(
-            `Échec vérification DB (${dbEntry.ref.stamp}) : ${err instanceof Error ? err.message : String(err)}`,
+            t('verify.failDb', { stamp: dbEntry.ref.stamp, message: err instanceof Error ? err.message : String(err) }),
             3
           );
         }
@@ -67,11 +70,14 @@ export async function runVerify(argv: string[]): Promise<void> {
           const tarPath = path.join(tmpDir, 'verify.tar.gz');
           await decryptFileToFile(encPath, tarPath, keyHex);
           const count = verifyTarGz(tarPath);
-          console.log(`${C.green}✅ Fichiers (${siteEntry.ref.stamp}) :${C.reset} tar.gz valide (${count} entrées)`);
+          console.log(`${C.green}✅ ${t('verify.okFiles', { stamp: siteEntry.ref.stamp, count })}${C.reset}`);
           checked++;
         } catch (err) {
           throw new CliError(
-            `Échec vérification fichiers (${siteEntry.ref.stamp}) : ${err instanceof Error ? err.message : String(err)}`,
+            t('verify.failFiles', {
+              stamp: siteEntry.ref.stamp,
+              message: err instanceof Error ? err.message : String(err)
+            }),
             3
           );
         }
@@ -79,7 +85,7 @@ export async function runVerify(argv: string[]): Promise<void> {
     }
 
     if (checked === 0) {
-      throw new CliError(`Aucune archive trouvée pour le palier "${tier}".`, 3);
+      throw new CliError(t('verify.noArchive', { tier }), 3);
     }
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });

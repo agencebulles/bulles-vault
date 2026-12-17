@@ -44,25 +44,40 @@ describe('cli (intégration processus)', () => {
   it('affiche l’aide globale', () => {
     const res = runCli(['--help']);
     expect(res.status).toBe(0);
-    expect(res.stdout).toContain('Usage :');
+    expect(res.stdout).toContain('Usage:');
     expect(res.stdout).toContain('vault backup');
+  });
+
+  it('bascule en français avec --lang fr ou VAULT_LANG=fr', () => {
+    const viaFlag = runCli(['--lang', 'fr', '--help']);
+    expect(viaFlag.status).toBe(0);
+    expect(viaFlag.stdout).toContain('Usage :');
+    expect(viaFlag.stdout).toContain('Lance le menu interactif');
+
+    const viaEnv = runCli(['nope'], ROOT, { VAULT_LANG: 'fr' });
+    expect(viaEnv.status).toBe(2);
+    expect(viaEnv.stderr).toContain('Commande inconnue');
+
+    const invalid = runCli(['--lang', 'de', '--help']);
+    expect(invalid.status).toBe(2);
+    expect(invalid.stderr).toContain('Invalid language');
   });
 
   it('affiche l’aide d’une sous-commande sans l’exécuter', () => {
     const res = runCli(['restore', '--help']);
     expect(res.status).toBe(0);
-    expect(res.stdout).toContain('Usage : vault restore [options]');
+    expect(res.stdout).toContain('Usage: vault restore [options]');
     expect(res.stderr).not.toContain('Configuration introuvable');
   });
 
   it('retourne exit 2 sur commande ou option inconnue', () => {
     const unknownCmd = runCli(['nope']);
     expect(unknownCmd.status).toBe(2);
-    expect(unknownCmd.stderr).toContain('Commande inconnue');
+    expect(unknownCmd.stderr).toContain('Unknown command');
 
     const unknownFlag = runCli(['list', '--nope']);
     expect(unknownFlag.status).toBe(2);
-    expect(unknownFlag.stderr).toContain('Option inconnue');
+    expect(unknownFlag.stderr).toContain('Unknown option');
   });
 
   it('--dry-run affiche le plan sans créer de dossier .backups', () => {
@@ -76,7 +91,7 @@ describe('cli (intégration processus)', () => {
       delete env.VAULT_ENCRYPTION_KEY;
       const res = runCli(['backup', '--dry-run'], dir, env);
       expect(res.status).toBe(0);
-      expect(res.stdout).toContain('Plan de sauvegarde (dry-run) [demo-cli]');
+      expect(res.stdout).toContain('Backup plan (dry-run) [demo-cli]');
       expect(res.stdout).toContain('backups/demo-cli/database/daily/');
       expect(fs.existsSync(path.join(dir, '.backups'))).toBe(false);
     } finally {
@@ -89,7 +104,7 @@ describe('cli (intégration processus)', () => {
     try {
       const bad = runCli(['init', '--yes', '--driver=nope'], dir);
       expect(bad.status).toBe(2);
-      expect(bad.stderr).toContain('Valeur invalide');
+      expect(bad.stderr).toContain('Invalid value');
 
       const ok = runCli(['init', '--yes', '--driver=none', '--project=demo-init'], dir);
       expect(ok.status).toBe(0);

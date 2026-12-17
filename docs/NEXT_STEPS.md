@@ -1,18 +1,21 @@
-# Direction & Prochaines étapes — Bulles Vault
+# Direction & Next steps — Bulles Vault
 
-- **Statut** : **CLI Open Source universel** en **TypeScript (`tsup` / `npm`)**, exécutable via `npx bulles-vault`.
+> English | [Français](fr/NEXT_STEPS.md)
 
-## 1. Architecture actuelle (`v0.3.0`)
+- **Status**: **universal Open Source CLI** in **TypeScript (`tsup` / `npm`)**, runnable via `npx bulles-vault`.
 
-- **Autonome** : fonctionne même si l'application et son API sont totalement hors ligne.
-- **Zero-Knowledge Cloud** : compression `gzip`/`tar.gz` + chiffrement **AES-256-GCM côté client** (`ABK1`) avant envoi.
-- **Multi-bases (`DatabaseAdapter`)** : `turso` (libSQL), `sqlite`, `postgres` (`pg_dump`/`pg_restore`), `mysql`/`mariadb` (`mysqldump`/`mysql`), `none`.
-- **Multi-stockage S3 (`StorageAdapter`)** : Cloudflare R2, AWS S3, Backblaze B2, Scaleway, MinIO.
-- **Double usage** : menu interactif au clavier (`↑`/`↓` + `Entrée`) pour l'humain, et commandes CI non-interactives pour GitHub Actions / cron.
-- **Streaming** : gzip/chiffrement `ABK1` côté client et upload multipart S3 sans buffer complet en mémoire ; journal d'audit JSONL.
+## 1. Current architecture (`v0.3.0`)
 
-## 2. Prochaines étapes (Publication & v0.4+)
+- **Standalone**: works even if the application and its API are completely offline.
+- **Zero-Knowledge Cloud**: `gzip`/`tar.gz` compression + client-side **AES-256-GCM** encryption (`ABK1`) before upload.
+- **Multi-database (`DatabaseAdapter`)**: `turso` (libSQL), `sqlite`, `postgres` (`pg_dump`/`pg_restore`), `mysql`/`mariadb` (`mysqldump`/`mysql`), `none`.
+- **Multi-storage S3 (`StorageAdapter`)**: Cloudflare R2, AWS S3, Backblaze B2, Scaleway, MinIO.
+- **Dual usage**: keyboard-driven interactive menu (`↑`/`↓` + `Enter`) for humans, and non-interactive CI commands for GitHub Actions / cron.
+- **Streaming**: client-side gzip/`ABK1` encryption and S3 multipart upload without full in-memory buffers; JSONL audit log.
+- **Bilingual**: English primary, French available via `--lang fr` / `VAULT_LANG=fr`.
 
-1. Merger la Pull Request `testing` → `main`, tagger `v0.3.0` et publier la release GitHub / npm (workflow `release.yml`).
-2. Passer le dépôt `guysilvere/bulles-vault` en public (badges, notes de release `docs/release-notes-v0.3.0.md`).
-3. Extensions v0.4+ : adaptateur `mongodb` (`mongodump` / `mongorestore`), notifications webhooks (Discord / Slack / e-mail), `verify --all`, `vault clean`.
+## 2. Next steps (Publication & v0.4+)
+
+1. Merge the `testing` → `main` Pull Request, tag `v0.3.0` and publish the GitHub / npm release (`release.yml` workflow).
+2. Make the `guysilvere/bulles-vault` repository public (badges, release notes `docs/release-notes-v0.3.0.md`).
+3. v0.4+ extensions: `mongodb` adapter (`mongodump` / `mongorestore`), webhook notifications (Discord / Slack / e-mail), `verify --all`, `vault clean`.

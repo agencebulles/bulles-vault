@@ -78,25 +78,25 @@ describe('core/archive (sûreté tar.gz)', () => {
   it('refuse une traversée de chemin (..)', () => {
     const tarPath = path.join(tmpDir, 'evil.tar.gz');
     fs.writeFileSync(tarPath, makeTarGz([{ name: '../evil.txt', content: 'pwn' }]));
-    expect(() => assertSafeTarGz(tarPath)).toThrow(/traversée de chemin/);
-    expect(() => extractTarGz(tarPath, path.join(tmpDir, 'out'))).toThrow(/traversée/);
+    expect(() => assertSafeTarGz(tarPath)).toThrow(/path traversal/);
+    expect(() => extractTarGz(tarPath, path.join(tmpDir, 'out'))).toThrow(/path traversal/);
     expect(fs.existsSync(path.join(tmpDir, 'evil.txt'))).toBe(false);
   });
 
   it('refuse un chemin absolu', () => {
     const tarPath = path.join(tmpDir, 'abs.tar.gz');
     fs.writeFileSync(tarPath, makeTarGz([{ name: '/etc/passwd', content: 'x' }]));
-    expect(() => assertSafeTarGz(tarPath)).toThrow(/chemin absolu/);
+    expect(() => assertSafeTarGz(tarPath)).toThrow(/absolute path/);
   });
 
   it('refuse un lien symbolique sortant ou remontant', () => {
     const rel = path.join(tmpDir, 'link-rel.tar.gz');
     fs.writeFileSync(rel, makeTarGz([{ name: 'link', type: '2', linkname: '../outside' }]));
-    expect(() => assertSafeTarGz(rel)).toThrow(/lien remontant/);
+    expect(() => assertSafeTarGz(rel)).toThrow(/link pointing outside/);
 
     const abs = path.join(tmpDir, 'link-abs.tar.gz');
     fs.writeFileSync(abs, makeTarGz([{ name: 'link', type: '2', linkname: '/etc/passwd' }]));
-    expect(() => assertSafeTarGz(abs)).toThrow(/lien sortant/);
+    expect(() => assertSafeTarGz(abs)).toThrow(/absolute or outgoing link/);
   });
 });
 
@@ -140,8 +140,8 @@ describe('core/archive (niveau gzip configurable)', () => {
 
   it('rejette une valeur invalide', () => {
     vi.stubEnv('VAULT_GZIP_LEVEL', '0');
-    expect(() => getGzipLevel()).toThrow(/VAULT_GZIP_LEVEL invalide/);
+    expect(() => getGzipLevel()).toThrow(/Invalid VAULT_GZIP_LEVEL/);
     vi.stubEnv('VAULT_GZIP_LEVEL', 'abc');
-    expect(() => getGzipLevel()).toThrow(/VAULT_GZIP_LEVEL invalide/);
+    expect(() => getGzipLevel()).toThrow(/Invalid VAULT_GZIP_LEVEL/);
   });
 });

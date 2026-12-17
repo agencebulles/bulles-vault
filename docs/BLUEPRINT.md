@@ -1,27 +1,30 @@
-# Blueprint technique — Bulles Vault
+# Technical blueprint — Bulles Vault
+
+> English | [Français](fr/BLUEPRINT.md)
 
 ## 1. Stack
 
-| Couche | Choix | Raison |
+| Layer | Choice | Rationale |
 | --- | --- | --- |
-| Langage | TypeScript strict (`ES2022`) | Typage fort, portabilité Node 20+ |
-| Bundler | `tsup` (ESM + DTS) | Binaire CLI léger (`dist/cli.js`), zéro compilation native |
-| Validation | `zod` | Validation stricte de `vault.config.json` |
-| Stockage | `@aws-sdk/client-s3` | Standard S3 universel (R2, S3, B2, Scaleway, MinIO) |
-| SQLite / Turso | `@libsql/client` | Support local (`file:`) et distant (`libsql://`) sans module natif C++ |
-| Postgres / MySQL | `pg_dump` / `pg_restore`, `mysqldump` / `mysql` | Outils natifs éprouvés |
-| Tests | `vitest` | Rapide, natif ESM/TS |
+| Language | Strict TypeScript (`ES2022`) | Strong typing, Node 20+ portability |
+| Bundler | `tsup` (ESM + DTS) | Lightweight CLI binary (`dist/cli.js`), zero native compilation |
+| Validation | `zod` | Strict validation of `vault.config.json` |
+| Storage | `@aws-sdk/client-s3` + `@aws-sdk/lib-storage` | Universal S3 standard (R2, S3, B2, Scaleway, MinIO) |
+| SQLite / Turso | `@libsql/client` | Local (`file:`) and remote (`libsql://`) support without native C++ module |
+| Postgres / MySQL | `pg_dump` / `pg_restore`, `mysqldump` / `mysql` | Proven native tools |
+| Tests | `vitest` | Fast, native ESM/TS |
 
-## 2. Architecture en 3 couches
+## 2. Three-layer architecture
 
-1. **`src/core/`** — fonctions pures et utilitaires sans dépendance réseau :
-   - `crypto.ts` : chiffrement/déchiffrement AES-256-GCM (`ABK1`).
-   - `rotation.ts` : calcul des clés GFS (`daily`/`weekly`/`monthly`) et planification des purges.
-   - `config.ts` : lecture/écriture et validation Zod de `vault.config.json`.
-   - `archive.ts` : `gzip` niveau 9 et `tar.gz` (`createTarGz`, `verifyTarGz`, `extractTarGz`).
-2. **`src/adapters/`** — interfaces `StorageAdapter` et `DatabaseAdapter` :
-   - `storage/s3.ts` : `putObject`, `getObject`, `listObjects`, `deleteObject`.
-   - `db/{turso,sqlite,postgres,mysql}.ts` : `exportDump`, `verifyDump`, `restoreDump`.
-3. **`src/cli/`** — interface utilisateur et automatisation :
-   - Menu interactif navigable aux flèches `↑`/`↓` + `Entrée`.
-   - Sous-commandes CI (`init`, `backup`, `list`, `restore`, `verify`, `prune`, `delete`).
+1. **`src/core/`** — pure functions and utilities with no network dependency:
+   - `crypto.ts`: AES-256-GCM encryption/decryption (`ABK1`, buffer + stream).
+   - `rotation.ts`: GFS key computation (`daily`/`weekly`/`monthly`) and purge planning.
+   - `config.ts`: read/write and Zod validation of `vault.config.json`.
+   - `archive.ts`: configurable gzip and safe `tar.gz` (`createTarGz`, `verifyTarGz`, `extractTarGz`).
+2. **`src/adapters/`** — `StorageAdapter` and `DatabaseAdapter` interfaces:
+   - `storage/s3.ts`: `putObject`, `getObject`, `listObjects`, `deleteObject`, `copyObject`, `uploadFile`, `downloadToFile`.
+   - `db/{turso,sqlite,postgres,mysql}.ts`: `exportDump`, `verifyDump`, `restoreDump`.
+3. **`src/cli/`** — user interface and automation:
+   - Interactive menu navigable with `↑`/`↓` arrows + `Enter`.
+   - CI subcommands (`init`, `backup`, `list`, `restore`, `verify`, `prune`, `delete`, `doctor`).
+   - Strict argument parser (`args.ts`) and bilingual catalog (`src/i18n.ts`, English default, French via `--lang fr` / `VAULT_LANG=fr`).

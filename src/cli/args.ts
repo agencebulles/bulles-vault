@@ -4,6 +4,7 @@
  * - Rejette les options/arguments inconnus (UsageError, exit 2).
  * - `-h`/`--help` est reconnu partout.
  */
+import { type MessageKey, t } from '../i18n.js';
 import { UsageError } from './errors.js';
 
 export interface OptionSpec {
@@ -13,11 +14,12 @@ export interface OptionSpec {
   value?: string;
   /** Valeurs autorisées (validation stricte). */
   choices?: readonly string[];
-  description: string;
+  /** Clé du catalogue i18n. */
+  description: MessageKey;
 }
 
 export interface CommandSpec {
-  summary: string;
+  summary: MessageKey;
   usage: string;
   options: OptionSpec[];
 }
@@ -35,90 +37,90 @@ const KINDS = ['database', 'site'] as const;
 
 export const COMMAND_SPECS: Record<string, CommandSpec> = {
   init: {
-    summary: 'Initialise vault.config.json + clé AES-256 + workflow CI optionnel.',
+    summary: 'spec.init.summary',
     usage: 'vault init [options]',
     options: [
-      { flag: '--yes', description: 'Mode non interactif (équivaut à --ci)' },
-      { flag: '--ci', description: 'Mode non interactif, logs sans couleur' },
-      { flag: '--project', value: '<kebab-case>', description: 'Nom du projet' },
+      { flag: '--yes', description: 'spec.init.yes' },
+      { flag: '--ci', description: 'spec.opt.ci' },
+      { flag: '--project', value: '<kebab-case>', description: 'spec.init.project' },
       {
         flag: '--driver',
         value: '<driver>',
         choices: ['turso', 'sqlite', 'postgres', 'mysql', 'none'],
-        description: 'Driver de base de données'
+        description: 'spec.init.driver'
       },
-      { flag: '--github-actions', description: 'Génère .github/workflows/vault-backup.yml' }
+      { flag: '--github-actions', description: 'spec.init.githubActions' }
     ]
   },
   backup: {
-    summary: 'Sauvegarde DB et/ou fichiers, compresse, chiffre (AES-256-GCM) et téléverse vers S3.',
+    summary: 'spec.backup.summary',
     usage: 'vault backup [options]',
     options: [
-      { flag: '--config', value: '<chemin>', description: 'Chemin de vault.config.json' },
-      { flag: '--db-only', description: 'Base de données uniquement' },
-      { flag: '--files-only', description: 'Fichiers uniquement' },
-      { flag: '--skip-upload', description: 'Archive locale chiffrée sans upload ni rotation' },
-      { flag: '--skip-rotation', description: 'Téléverse sans appliquer la rotation GFS' },
-      { flag: '--dry-run', description: 'Affiche le plan sans écrire ni téléverser' },
-      { flag: '--out-dir', value: '<dossier>', description: 'Dossier local temporaire (défaut .backups)' },
-      { flag: '--ci', description: 'Mode CI : logs plats sans couleur' }
+      { flag: '--config', value: '<path>', description: 'spec.opt.config' },
+      { flag: '--db-only', description: 'spec.backup.dbOnly' },
+      { flag: '--files-only', description: 'spec.backup.filesOnly' },
+      { flag: '--skip-upload', description: 'spec.backup.skipUpload' },
+      { flag: '--skip-rotation', description: 'spec.backup.skipRotation' },
+      { flag: '--dry-run', description: 'spec.backup.dryRun' },
+      { flag: '--out-dir', value: '<dir>', description: 'spec.backup.outDir' },
+      { flag: '--ci', description: 'spec.opt.ci' }
     ]
   },
   list: {
-    summary: 'Liste les sauvegardes distantes.',
+    summary: 'spec.list.summary',
     usage: 'vault list [options]',
     options: [
-      { flag: '--config', value: '<chemin>', description: 'Chemin de vault.config.json' },
-      { flag: '--kind', value: '<kind>', choices: KINDS, description: 'Filtrer par type (database|site)' },
-      { flag: '--json', description: 'Sortie JSON' }
+      { flag: '--config', value: '<path>', description: 'spec.opt.config' },
+      { flag: '--kind', value: '<kind>', choices: KINDS, description: 'spec.list.kind' },
+      { flag: '--json', description: 'spec.opt.json' }
     ]
   },
   restore: {
-    summary: 'Télécharge, déchiffre, vérifie et extrait une sauvegarde dans .restore/<stamp>/ (mode sûr par défaut).',
+    summary: 'spec.restore.summary',
     usage: 'vault restore [options]',
     options: [
-      { flag: '--config', value: '<chemin>', description: 'Chemin de vault.config.json' },
-      { flag: '--tier', value: '<tier>', choices: TIERS, description: 'Palier GFS (défaut daily)' },
-      { flag: '--date', value: '<YYYYMMDD>', description: 'Date de la sauvegarde à restaurer' },
-      { flag: '--skip-db', description: 'Ne pas restaurer la base de données' },
-      { flag: '--skip-files', description: 'Ne pas restaurer les fichiers' },
-      { flag: '--apply', description: 'Applique la restauration à la cible' },
-      { flag: '--confirm-host', value: '<hôte>', description: 'Hôte confirmé pour --apply distant' },
-      { flag: '--out-dir', value: '<dossier>', description: 'Dossier d’extraction (défaut .restore)' },
-      { flag: '--audit-log', value: '<chemin>', description: 'Journal JSONL d’audit (défaut <out-dir>/audit.jsonl)' },
-      { flag: '--interactive', description: 'Sélection guidée du palier et de la date, puis confirmation' }
+      { flag: '--config', value: '<path>', description: 'spec.opt.config' },
+      { flag: '--tier', value: '<tier>', choices: TIERS, description: 'spec.opt.tier' },
+      { flag: '--date', value: '<YYYYMMDD>', description: 'spec.restore.date' },
+      { flag: '--skip-db', description: 'spec.restore.skipDb' },
+      { flag: '--skip-files', description: 'spec.restore.skipFiles' },
+      { flag: '--apply', description: 'spec.restore.apply' },
+      { flag: '--confirm-host', value: '<host>', description: 'spec.restore.confirmHost' },
+      { flag: '--out-dir', value: '<dir>', description: 'spec.restore.outDir' },
+      { flag: '--audit-log', value: '<path>', description: 'spec.restore.auditLog' },
+      { flag: '--interactive', description: 'spec.restore.interactive' }
     ]
   },
   verify: {
-    summary: 'Télécharge, déchiffre et vérifie l’intégrité des sauvegardes distantes (exit 3 si échec).',
+    summary: 'spec.verify.summary',
     usage: 'vault verify [options]',
     options: [
-      { flag: '--config', value: '<chemin>', description: 'Chemin de vault.config.json' },
-      { flag: '--tier', value: '<tier>', choices: TIERS, description: 'Palier GFS (défaut daily)' }
+      { flag: '--config', value: '<path>', description: 'spec.opt.config' },
+      { flag: '--tier', value: '<tier>', choices: TIERS, description: 'spec.opt.tier' }
     ]
   },
   prune: {
-    summary: 'Applique la rotation GFS sur le stockage distant.',
+    summary: 'spec.prune.summary',
     usage: 'vault prune [options]',
     options: [
-      { flag: '--config', value: '<chemin>', description: 'Chemin de vault.config.json' },
-      { flag: '--dry-run', description: 'Affiche ce qui serait supprimé sans supprimer' }
+      { flag: '--config', value: '<path>', description: 'spec.opt.config' },
+      { flag: '--dry-run', description: 'spec.opt.dryRun' }
     ]
   },
   delete: {
-    summary: 'Supprime une archive distante (double confirmation).',
+    summary: 'spec.delete.summary',
     usage: 'vault delete [options]',
     options: [
-      { flag: '--config', value: '<chemin>', description: 'Chemin de vault.config.json' },
-      { flag: '--dry-run', description: 'Affiche la cible sans supprimer' }
+      { flag: '--config', value: '<path>', description: 'spec.opt.config' },
+      { flag: '--dry-run', description: 'spec.opt.dryRun' }
     ]
   },
   doctor: {
-    summary: 'Diagnostique la configuration, la clé, l’accès S3/DB et l’ancienneté des sauvegardes.',
+    summary: 'spec.doctor.summary',
     usage: 'vault doctor [options]',
     options: [
-      { flag: '--config', value: '<chemin>', description: 'Chemin de vault.config.json' },
-      { flag: '--json', description: 'Sortie JSON' }
+      { flag: '--config', value: '<path>', description: 'spec.opt.config' },
+      { flag: '--json', description: 'spec.opt.json' }
     ]
   }
 };
@@ -143,7 +145,7 @@ export function parseArgs(argv: string[], spec: CommandSpec, command: string): P
       const inlineValue = eq >= 0 ? token.slice(eq + 1) : undefined;
       const opt = byFlag.get(name);
       if (!opt) {
-        throw new UsageError(`Option inconnue pour "${command}" : ${name}`, `vault ${command} --help`);
+        throw new UsageError(t('args.unknownOption', { command, name }), `vault ${command} --help`);
       }
 
       const key = name.slice(2);
@@ -152,21 +154,21 @@ export function parseArgs(argv: string[], spec: CommandSpec, command: string): P
         if (value === undefined) {
           const next = argv[i + 1];
           if (next === undefined || next.startsWith('--')) {
-            throw new UsageError(`Valeur manquante pour ${name}`, `vault ${command} --help`);
+            throw new UsageError(t('args.missingValue', { name }), `vault ${command} --help`);
           }
           value = next;
           i++;
         }
         if (opt.choices && !opt.choices.includes(value)) {
           throw new UsageError(
-            `Valeur invalide pour ${name} : "${value}" (attendu : ${opt.choices.join('|')})`,
+            t('args.invalidValue', { name, value, choices: opt.choices.join('|') }),
             `vault ${command} --help`
           );
         }
         flags[key] = value;
       } else {
         if (inlineValue !== undefined) {
-          throw new UsageError(`L'option ${name} n'accepte pas de valeur`, `vault ${command} --help`);
+          throw new UsageError(t('args.boolNoValue', { name }), `vault ${command} --help`);
         }
         flags[key] = true;
       }
@@ -174,7 +176,7 @@ export function parseArgs(argv: string[], spec: CommandSpec, command: string): P
     }
 
     if (token.startsWith('-') && token !== '-') {
-      throw new UsageError(`Option inconnue pour "${command}" : ${token}`, `vault ${command} --help`);
+      throw new UsageError(t('args.unknownOption', { command, name: token }), `vault ${command} --help`);
     }
 
     positionals.push(token);
@@ -187,11 +189,11 @@ export function parseArgs(argv: string[], spec: CommandSpec, command: string): P
 export function parseCommandArgs(argv: string[], command: string): ParsedArgs {
   const spec = COMMAND_SPECS[command];
   if (!spec) {
-    throw new UsageError(`Commande inconnue : ${command}`, 'vault --help');
+    throw new UsageError(t('args.unknownCommand', { cmd: command }), 'vault --help');
   }
   const parsed = parseArgs(argv, spec, command);
   if (parsed.positionals.length > 0) {
-    throw new UsageError(`Argument inattendu : ${parsed.positionals[0]}`, `vault ${command} --help`);
+    throw new UsageError(t('args.unexpectedArg', { arg: parsed.positionals[0] }), `vault ${command} --help`);
   }
   return parsed;
 }
@@ -208,15 +210,15 @@ export function getStringFlag(parsed: ParsedArgs, name: string): string | undefi
 /** Rend l'aide d'une sous-commande. */
 export function renderCommandHelp(command: string): string {
   const spec = COMMAND_SPECS[command];
-  const lines: string[] = [`Usage : ${spec.usage}`, '', spec.summary, '', 'Options :'];
+  const lines: string[] = [t('args.usage', { usage: spec.usage }), '', t(spec.summary), '', t('args.options')];
   const width = Math.max(
     ...spec.options.map((o) => `${o.flag}${o.value ? ` ${o.value}` : ''}`.length),
     '-h, --help'.length
   );
   for (const opt of spec.options) {
     const label = `${opt.flag}${opt.value ? ` ${opt.value}` : ''}`.padEnd(width);
-    lines.push(`  ${label}  ${opt.description}`);
+    lines.push(`  ${label}  ${t(opt.description)}`);
   }
-  lines.push(`  ${'-h, --help'.padEnd(width)}  Affiche cette aide`);
+  lines.push(`  ${'-h, --help'.padEnd(width)}  ${t('args.showHelp')}`);
   return lines.join('\n');
 }
