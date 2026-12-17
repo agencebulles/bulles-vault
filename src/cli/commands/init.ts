@@ -12,6 +12,7 @@ import {
   writeConfig
 } from '../../core/config.js';
 import { generateEncryptionKey } from '../../core/crypto.js';
+import { t } from '../../i18n.js';
 import { getBoolFlag, getStringFlag, parseCommandArgs } from '../args.js';
 import { askInput, C, selectPrompt } from '../ui.js';
 
@@ -66,28 +67,28 @@ export async function runInit(argv: string[]): Promise<void> {
   let includeFiles = true;
 
   if (!nonInteractive) {
-    console.log(`\n${C.bold}${C.pink}◆ Initialisation Bulles Vault${C.reset}\n`);
-    project = sanitizeProjectName(await askInput('Nom du projet (kebab-case)', project));
+    console.log(`\n${C.bold}${C.pink}◆ ${t('init.title')}${C.reset}\n`);
+    project = sanitizeProjectName(await askInput(t('init.projectPrompt'), project));
 
-    const chosenDriver = await selectPrompt<DatabaseDriver>('Type de base de données', [
-      { label: 'Turso (libSQL)', hint: 'distant ou local', value: 'turso' },
-      { label: 'SQLite', hint: 'fichier local VACUUM INTO', value: 'sqlite' },
-      { label: 'PostgreSQL', hint: 'pg_dump / pg_restore', value: 'postgres' },
-      { label: 'MySQL / MariaDB', hint: 'mysqldump', value: 'mysql' },
-      { label: 'Aucune', hint: 'fichiers uniquement', value: 'none' }
+    const chosenDriver = await selectPrompt<DatabaseDriver>(t('init.dbPrompt'), [
+      { label: t('init.driver.turso'), hint: t('init.driver.tursoHint'), value: 'turso' },
+      { label: t('init.driver.sqlite'), hint: t('init.driver.sqliteHint'), value: 'sqlite' },
+      { label: t('init.driver.postgres'), hint: t('init.driver.postgresHint'), value: 'postgres' },
+      { label: t('init.driver.mysql'), hint: t('init.driver.mysqlHint'), value: 'mysql' },
+      { label: t('init.driver.none'), hint: t('init.driver.noneHint'), value: 'none' }
     ]);
     if (!chosenDriver) {
-      console.log(`${C.yellow}Initialisation annulée.${C.reset}`);
+      console.log(`${C.yellow}${t('init.cancelled')}${C.reset}`);
       return;
     }
     driver = chosenDriver;
 
-    const filesChoice = await selectPrompt<boolean>('Sauvegarder également les fichiers du projet ?', [
-      { label: 'Oui (recommandé)', hint: 'tar.gz chiffré hors .git/node_modules/.env', value: true },
-      { label: 'Non', hint: 'base de données uniquement', value: false }
+    const filesChoice = await selectPrompt<boolean>(t('init.filesPrompt'), [
+      { label: t('init.filesYes'), hint: t('init.filesYesHint'), value: true },
+      { label: t('init.filesNo'), hint: t('init.filesNoHint'), value: false }
     ]);
     if (filesChoice === null) {
-      console.log(`${C.yellow}Initialisation annulée.${C.reset}`);
+      console.log(`${C.yellow}${t('init.cancelled')}${C.reset}`);
       return;
     }
     includeFiles = filesChoice;
@@ -125,23 +126,18 @@ export async function runInit(argv: string[]): Promise<void> {
   };
 
   const configPath = writeConfig(config, CONFIG_FILENAME);
-  console.log(`\n${C.green}✅ Configuration créée :${C.reset} ${configPath}`);
+  console.log(`\n${C.green}✅ ${t('init.configCreated')}${C.reset} ${configPath}`);
 
   const key = generateEncryptionKey();
-  console.log(
-    `\n${C.bold}${C.yellow}🔐 Clé de chiffrement AES-256-GCM générée (à conserver dans votre gestionnaire de secrets) :${C.reset}`
-  );
+  console.log(`\n${C.bold}${C.yellow}🔐 ${t('init.keyGenerated')}${C.reset}`);
   console.log(`   VAULT_ENCRYPTION_KEY=${key}\n`);
 
   let createWorkflow = getBoolFlag(parsed, 'github-actions');
   if (!nonInteractive && !createWorkflow) {
-    const wfChoice = await selectPrompt<boolean>(
-      'Générer le workflow GitHub Actions (.github/workflows/vault-backup.yml) ?',
-      [
-        { label: 'Oui', hint: 'cron quotidien 03:00 UTC', value: true },
-        { label: 'Non', value: false }
-      ]
-    );
+    const wfChoice = await selectPrompt<boolean>(t('init.workflowPrompt'), [
+      { label: t('init.yes'), hint: t('init.workflowHint'), value: true },
+      { label: t('init.no'), value: false }
+    ]);
     createWorkflow = wfChoice === true;
   }
 
@@ -150,6 +146,6 @@ export async function runInit(argv: string[]): Promise<void> {
     fs.mkdirSync(wfDir, { recursive: true });
     const wfPath = path.join(wfDir, 'vault-backup.yml');
     fs.writeFileSync(wfPath, githubWorkflowTemplate(driver), 'utf8');
-    console.log(`${C.green}✅ Workflow GitHub Actions créé :${C.reset} ${wfPath}`);
+    console.log(`${C.green}✅ ${t('init.workflowCreated')}${C.reset} ${wfPath}`);
   }
 }

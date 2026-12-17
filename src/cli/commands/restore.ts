@@ -10,6 +10,7 @@ import { extractTarGz, verifyTarGz } from '../../core/archive.js';
 import { loadConfig } from '../../core/config.js';
 import { decryptFileToFile } from '../../core/crypto.js';
 import type { BackupKind, BackupTier } from '../../core/rotation.js';
+import { t } from '../../i18n.js';
 import { getBoolFlag, getStringFlag, parseCommandArgs } from '../args.js';
 import { appendAuditLog } from '../audit.js';
 import { C, formatBytes, selectPrompt } from '../ui.js';
@@ -21,7 +22,7 @@ export async function runRestore(argv: string[]): Promise<void> {
   const { config } = loadConfig(configPath);
   const keyHex = process.env[config.encryption.keyEnv] || process.env.BACKUP_ENCRYPTION_KEY;
   if (!keyHex) {
-    throw new Error(`Clé de chiffrement absente : définissez ${config.encryption.keyEnv}`);
+    throw new Error(t('common.errEncryptionKeyMissing', { env: config.encryption.keyEnv }));
   }
 
   let tier = (getStringFlag(parsed, 'tier') as BackupTier | undefined) ?? 'daily';
@@ -42,29 +43,29 @@ export async function runRestore(argv: string[]): Promise<void> {
     if (!skipDb && config.database.driver !== 'none') kinds.push('database');
     if (!skipFiles && config.files.enabled) kinds.push('site');
     if (kinds.length === 0) {
-      throw new Error('Aucune cible à restaurer (--skip-db et --skip-files).');
+      throw new Error(t('restore.noTargets'));
     }
 
     const relevant = entries.filter((e) => kinds.includes(e.ref.kind));
     if (relevant.length === 0) {
-      throw new Error('Aucune sauvegarde distante trouvée.');
+      throw new Error(t('restore.noRemote'));
     }
 
-    const tiers = (['daily', 'weekly', 'monthly'] as BackupTier[]).filter((t) =>
-      relevant.some((e) => e.ref.tier === t)
+    const tiers = (['daily', 'weekly', 'monthly'] as BackupTier[]).filter((tierName) =>
+      relevant.some((e) => e.ref.tier === tierName)
     );
     if (!getStringFlag(parsed, 'tier')) {
       if (tiers.length > 1) {
         const chosen = await selectPrompt<BackupTier>(
-          'Palier de sauvegarde à restaurer',
-          tiers.map((t) => ({
-            label: t,
-            hint: `${relevant.filter((e) => e.ref.tier === t).length} archive(s)`,
-            value: t
+          t('restore.tierPrompt'),
+          tiers.map((tierName) => ({
+            label: tierName,
+            hint: t('restore.archiveCount', { count: relevant.filter((e) => e.ref.tier === tierName).length }),
+            value: tierName
           }))
         );
         if (!chosen) {
-          console.log(`${C.yellow}Restauration annulée.${C.reset}`);
+          console.log(`${C.yellow}${t('restore.cancelled')}${C.reset}`);
           return;
         }
         tier = chosen;
@@ -73,25 +74,25 @@ export async function runRestore(argv: string[]): Promise<void> {
       }
     }
     if (!tiers.includes(tier)) {
-      throw new Error(`Aucune sauvegarde pour le palier "${tier}".`);
+      throw new Error(t('restore.noTier', { tier }));
     }
 
     const dates = [...new Set(relevant.filter((e) => e.ref.tier === tier).map((e) => e.ref.date))].sort().reverse();
     if (!dateFilter) {
       if (dates.length > 1) {
         const chosenDate = await selectPrompt<string>(
-          'Date de la sauvegarde',
+          t('restore.datePrompt'),
           dates.map((d) => {
             const forDate = relevant.filter((e) => e.ref.tier === tier && e.ref.date === d);
             return {
               label: d,
-              hint: `${forDate[0]?.ref.stamp ?? d} · ${forDate.length} archive(s)`,
+              hint: t('restore.dateHint', { stamp: forDate[0]?.ref.stamp ?? d, count: forDate.length }),
               value: d
             };
           })
         );
         if (!chosenDate) {
-          console.log(`${C.yellow}Restauration annulée.${C.reset}`);
+          console.log(`${C.yellow}${t('restore.cancelled')}${C.reset}`);
           return;
         }
         dateFilter = chosenDate;
@@ -102,40 +103,42 @@ export async function runRestore(argv: string[]): Promise<void> {
 
     const selected = relevant.filter((e) => e.ref.tier === tier && (!dateFilter || e.ref.date === dateFilter));
     if (selected.length === 0) {
-      throw new Error(`Aucune archive trouvée (tier=${tier}, date=${dateFilter ?? '—'}).`);
+      throw new Error(t('restore.noArchive', { tier, date: dateFilter ?? '—' }));
     }
 
-    console.log(`\n${C.bold}Récapitulatif de restauration [${config.project}]${C.reset}`);
-    console.log(`  Palier : ${tier}`);
-    console.log(`  Date   : ${dateFilter}`);
+    console.log(`\n${C.bold}${t('restore.summaryTitle', { project: config.project })}${C.reset}`);
+    console.log(`  ${t('restore.summaryTier', { tier })}`);
+    console.log(`  ${t('restore.summaryDate', { date: dateFilter })}`);
     for (const e of selected) {
       console.log(`  ${e.ref.kind.padEnd(8)} ${e.ref.key} ${C.dim}(${formatBytes(e.size)})${C.reset}`);
     }
 
-    const confirm = await selectPrompt<boolean>('Confirmer la restauration en mode sûr ?', [
+    const confirm = await selectPrompt<boolean>(t('restore.confirmSafe'), [
       {
-        label: 'Oui, restaurer',
-        hint: apply ? 'extraction sûre puis application à la cible' : 'extraction seule dans .restore/',
+        label: t('restore.confirmSafeYes'),
+        hint: apply ? t('restore.confirmSafeHintApply') : t('restore.confirmSafeHintSafe'),
         value: true
       },
-      { label: 'Annuler', value: false }
+      { label: t('restore.optionCancel'), value: false }
     ]);
     if (!confirm) {
-      console.log(`${C.yellow}Restauration annulée.${C.reset}`);
+      console.log(`${C.yellow}${t('restore.cancelled')}${C.reset}`);
       return;
     }
 
     if (apply) {
-      const confirmApply = await selectPrompt<boolean>('Appliquer la restauration à la cible (écriture) ?', [
+      const confirmApply = await selectPrompt<boolean>(t('restore.confirmApply'), [
         {
-          label: 'Oui, appliquer',
-          hint: confirmHost ? `hôte confirmé : ${confirmHost}` : '--confirm-host requis pour une cible distante',
+          label: t('restore.confirmApplyYes'),
+          hint: confirmHost
+            ? t('restore.confirmApplyHintConfirmed', { host: confirmHost })
+            : t('restore.confirmApplyHintRemote'),
           value: true
         },
-        { label: 'Non, mode sûr uniquement', value: false }
+        { label: t('restore.confirmApplyNo'), value: false }
       ]);
       if (confirmApply === null) {
-        console.log(`${C.yellow}Restauration annulée.${C.reset}`);
+        console.log(`${C.yellow}${t('restore.cancelled')}${C.reset}`);
         return;
       }
       if (!confirmApply) apply = false;
@@ -149,17 +152,17 @@ export async function runRestore(argv: string[]): Promise<void> {
   const restoreDir = path.join(baseOutDir, stamp);
   fs.mkdirSync(restoreDir, { recursive: true });
 
-  console.log(`\n${C.bold}♻️  Restauration [${config.project}] (palier: ${tier}) → ${restoreDir}${C.reset}`);
+  console.log(`\n${C.bold}♻️  ${t('restore.title', { project: config.project, tier, dir: restoreDir })}${C.reset}`);
 
   const summary: string[] = [];
 
   if (!skipDb && config.database.driver !== 'none') {
     const dbEntry = pickEntry('database');
     if (!dbEntry) {
-      throw new Error(`Aucune sauvegarde DB trouvée (tier=${tier}${dateFilter ? `, date=${dateFilter}` : ''})`);
+      throw new Error(t('restore.noDbBackup', { tier, dateSuffix: dateFilter ? `, date=${dateFilter}` : '' }));
     }
 
-    console.log(`${C.dim}– Téléchargement DB : ${dbEntry.ref.key}${C.reset}`);
+    console.log(`${C.dim}– ${t('restore.downloadingDb', { key: dbEntry.ref.key })}${C.reset}`);
     const encPath = path.join(restoreDir, `db-${dbEntry.ref.stamp}.download.enc`);
     await s3.downloadToFile(dbEntry.ref.key, encPath);
     const dbOutPath = path.join(restoreDir, `db-${dbEntry.ref.stamp}.${dbEntry.ref.ext}`);
@@ -174,17 +177,19 @@ export async function runRestore(argv: string[]): Promise<void> {
     if (adapter) {
       const verify = await adapter.verifyDump(dbOutPath);
       if (!verify.ok) {
-        throw new Error(`Vérification intégrité DB échouée : ${verify.details}`);
+        throw new Error(t('restore.dbIntegrityFailed', { details: verify.details }));
       }
-      console.log(`${C.green}✅ Intégrité DB :${C.reset} ${verify.details} (${formatBytes(plainSize)})`);
+      console.log(
+        `${C.green}✅ ${t('restore.dbIntegrityOk', { details: verify.details, size: formatBytes(plainSize) })}${C.reset}`
+      );
       summary.push(`db=${dbEntry.ref.stamp} (${verify.details})`);
 
       if (apply) {
         const targetUrl = process.env[config.database.urlEnv];
-        if (!targetUrl) throw new Error(`${config.database.urlEnv} absent pour --apply`);
+        if (!targetUrl) throw new Error(t('restore.envMissingApply', { env: config.database.urlEnv }));
         const token = config.database.tokenEnv ? process.env[config.database.tokenEnv] : process.env.TURSO_AUTH_TOKEN;
         await adapter.restoreDump(dbOutPath, { targetUrl, authToken: token, confirmHost });
-        console.log(`${C.green}🚀 Base restaurée vers cible (${config.database.driver}).${C.reset}`);
+        console.log(`${C.green}🚀 ${t('restore.dbApplied', { driver: config.database.driver })}${C.reset}`);
       }
     }
   }
@@ -192,10 +197,10 @@ export async function runRestore(argv: string[]): Promise<void> {
   if (!skipFiles && config.files.enabled) {
     const siteEntry = pickEntry('site');
     if (!siteEntry) {
-      throw new Error(`Aucune sauvegarde fichiers trouvée (tier=${tier}${dateFilter ? `, date=${dateFilter}` : ''})`);
+      throw new Error(t('restore.noFilesBackup', { tier, dateSuffix: dateFilter ? `, date=${dateFilter}` : '' }));
     }
 
-    console.log(`${C.dim}– Téléchargement fichiers : ${siteEntry.ref.key}${C.reset}`);
+    console.log(`${C.dim}– ${t('restore.downloadingFiles', { key: siteEntry.ref.key })}${C.reset}`);
     const encPath = path.join(restoreDir, `site-${siteEntry.ref.stamp}.download.enc`);
     await s3.downloadToFile(siteEntry.ref.key, encPath);
     const tarPath = path.join(restoreDir, `site-${siteEntry.ref.stamp}.tar.gz`);
@@ -210,8 +215,8 @@ export async function runRestore(argv: string[]): Promise<void> {
     extractTarGz(tarPath, siteDir);
     fs.rmSync(tarPath, { force: true });
 
-    console.log(`${C.green}✅ Fichiers extraits :${C.reset} ${fileCount} entrées → ${siteDir}`);
-    summary.push(`site=${siteEntry.ref.stamp} (${fileCount} fichiers)`);
+    console.log(`${C.green}✅ ${t('restore.filesExtracted', { count: fileCount, dir: siteDir })}${C.reset}`);
+    summary.push(`site=${siteEntry.ref.stamp} (${t('restore.summaryFiles', { count: fileCount })})`);
   }
 
   appendAuditLog(auditLogPath, {
@@ -223,7 +228,5 @@ export async function runRestore(argv: string[]): Promise<void> {
     restoreDir,
     entries: summary
   });
-  console.log(
-    `\n${C.green}✅ Restauration vérifiée terminée (${apply ? 'appliquée' : 'mode sûr — aucune écriture prod'}).${C.reset}`
-  );
+  console.log(`\n${C.green}✅ ${t(apply ? 'restore.doneApplied' : 'restore.doneSafe')}${C.reset}`);
 }

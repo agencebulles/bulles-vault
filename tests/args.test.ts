@@ -8,6 +8,7 @@ import {
   renderCommandHelp
 } from '../src/cli/args.js';
 import { UsageError } from '../src/cli/errors.js';
+import { setLocale } from '../src/i18n.js';
 
 describe('cli/args (parser strict)', () => {
   it('accepte --flag valeur et --flag=valeur', () => {
@@ -31,20 +32,30 @@ describe('cli/args (parser strict)', () => {
   });
 
   it('rejette une valeur manquante ou invalide', () => {
-    expect(() => parseCommandArgs(['--tier'], 'verify')).toThrow(/Valeur manquante/);
-    expect(() => parseCommandArgs(['--tier', 'hourly'], 'verify')).toThrow(/Valeur invalide/);
+    expect(() => parseCommandArgs(['--tier'], 'verify')).toThrow(/Missing value/);
+    expect(() => parseCommandArgs(['--tier', 'hourly'], 'verify')).toThrow(/Invalid value/);
   });
 
   it('rejette une valeur sur un flag booléen et les arguments positionnels', () => {
-    expect(() => parseCommandArgs(['--json=1'], 'list')).toThrow(/n'accepte pas de valeur/);
-    expect(() => parseCommandArgs(['extra'], 'list')).toThrow(/Argument inattendu/);
+    expect(() => parseCommandArgs(['--json=1'], 'list')).toThrow(/does not accept a value/);
+    expect(() => parseCommandArgs(['extra'], 'list')).toThrow(/Unexpected argument/);
   });
 
   it('rend une aide lisible par commande', () => {
     const help = renderCommandHelp('backup');
-    expect(help).toContain('Usage : vault backup [options]');
+    expect(help).toContain('Usage: vault backup [options]');
     expect(help).toContain('--dry-run');
     expect(help).toContain('-h, --help');
+  });
+
+  it('sert le catalogue français avec --lang fr / setLocale', () => {
+    setLocale('fr');
+    try {
+      expect(() => parseCommandArgs(['--tier'], 'verify')).toThrow(/Valeur manquante/);
+      expect(renderCommandHelp('backup')).toContain('Usage : vault backup [options]');
+    } finally {
+      setLocale('en');
+    }
   });
 
   it('expose --interactive sur restore et la commande doctor', () => {

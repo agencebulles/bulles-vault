@@ -15,6 +15,7 @@ import {
 } from '@aws-sdk/client-s3';
 import { Upload } from '@aws-sdk/lib-storage';
 import type { VaultConfig } from '../../core/config.js';
+import { t } from '../../i18n.js';
 import type { StorageAdapter, StoredObject } from './types.js';
 
 export interface S3AdapterOptions {
@@ -61,7 +62,7 @@ export class S3StorageAdapter implements StorageAdapter {
     const res = await this.client.send(new GetObjectCommand({ Bucket: this.bucket, Key: key }));
     const bytes = await res.Body?.transformToByteArray();
     if (!bytes) {
-      throw new Error(`Objet S3 vide ou introuvable : ${key}`);
+      throw new Error(t('common.s3ObjectMissing', { key }));
     }
     return Buffer.from(bytes);
   }
@@ -125,7 +126,7 @@ export class S3StorageAdapter implements StorageAdapter {
   async downloadToFile(key: string, filePath: string): Promise<void> {
     const res = await this.client.send(new GetObjectCommand({ Bucket: this.bucket, Key: key }));
     if (!res.Body) {
-      throw new Error(`Objet S3 vide ou introuvable : ${key}`);
+      throw new Error(t('common.s3ObjectMissing', { key }));
     }
     const web = res.Body.transformToWebStream();
     await pipeline(
@@ -160,7 +161,7 @@ export function createS3AdapterFromEnv(storage: VaultConfig['storage']): S3Stora
   if (!secretAccessKey) missing.push(storage.secretKeyEnv);
 
   if (missing.length > 0) {
-    throw new Error(`Variables S3/R2 manquantes : ${missing.join(', ')}`);
+    throw new Error(t('common.s3VarsMissing', { vars: missing.join(', ') }));
   }
 
   const forcePathStyle =

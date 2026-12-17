@@ -11,6 +11,7 @@ import { createTarGz, getGzipLevel } from '../../core/archive.js';
 import { type DatabaseDriver, loadConfig, type VaultConfig } from '../../core/config.js';
 import { encryptStreamToFile } from '../../core/crypto.js';
 import { type BackupKind, isoStamp, normalizePrefix, planRotation, tierKeysFor } from '../../core/rotation.js';
+import { t } from '../../i18n.js';
 import { getBoolFlag, getStringFlag, parseCommandArgs } from '../args.js';
 import { C, formatBytes } from '../ui.js';
 
@@ -26,12 +27,10 @@ function resolveEncryptionKey(config: VaultConfig, skipUpload: boolean): string 
   const key = process.env[config.encryption.keyEnv] || process.env.BACKUP_ENCRYPTION_KEY;
   if (key) return key;
   if (skipUpload) {
-    console.log(
-      `${C.yellow}⚠️  ${config.encryption.keyEnv} absent — clé de simulation utilisée (--skip-upload).${C.reset}`
-    );
+    console.log(`${C.yellow}⚠️  ${t('backup.simKeyWarning', { env: config.encryption.keyEnv })}${C.reset}`);
     return '0'.repeat(64);
   }
-  throw new Error(`Clé de chiffrement absente : définissez ${config.encryption.keyEnv}`);
+  throw new Error(t('common.errEncryptionKeyMissing', { env: config.encryption.keyEnv }));
 }
 
 async function printDryRunPlan(
@@ -41,13 +40,13 @@ async function printDryRunPlan(
   runDb: boolean,
   runFiles: boolean
 ): Promise<void> {
-  console.log(`\n${C.bold}🔍 Plan de sauvegarde (dry-run) [${config.project}] → ${stamp}${C.reset}`);
-  console.log(`${C.dim}– Aucune archive ne sera écrite, aucun upload ne sera effectué.${C.reset}`);
+  console.log(`\n${C.bold}🔍 ${t('backup.planTitle', { project: config.project, stamp })}${C.reset}`);
+  console.log(`${C.dim}– ${t('backup.planNote')}${C.reset}`);
 
   if (runDb && config.database.driver !== 'none') {
     const ext = DRIVER_EXTENSIONS[config.database.driver];
     const keys = tierKeysFor(now, stamp, config.project, 'database', ext, config.storage.prefix);
-    console.log(`\n${C.cyan}Base de données (${config.database.driver}) :${C.reset}`);
+    console.log(`\n${C.cyan}${t('backup.planDb', { driver: config.database.driver })}${C.reset}`);
     for (const key of [keys.daily, keys.weekly, keys.monthly].filter(Boolean)) {
       console.log(`  ${C.dim}→${C.reset} ${key}`);
     }
@@ -55,7 +54,7 @@ async function printDryRunPlan(
 
   if (runFiles) {
     const keys = tierKeysFor(now, stamp, config.project, 'site', 'tar', config.storage.prefix);
-    console.log(`\n${C.pink}Fichiers (${config.files.include.join(', ')}) :${C.reset}`);
+    console.log(`\n${C.pink}${t('backup.planFiles', { include: config.files.include.join(', ') })}${C.reset}`);
     for (const key of [keys.daily, keys.weekly, keys.monthly].filter(Boolean)) {
       console.log(`  ${C.dim}→${C.reset} ${key}`);
     }
@@ -63,9 +62,7 @@ async function printDryRunPlan(
 
   const keyEnv = config.encryption.keyEnv;
   if (!process.env[keyEnv] && !process.env.BACKUP_ENCRYPTION_KEY) {
-    console.log(
-      `\n${C.yellow}⚠️  Clé de chiffrement absente (${keyEnv}) — requise pour une sauvegarde réelle.${C.reset}`
-    );
+    console.log(`\n${C.yellow}⚠️  ${t('backup.planKeyMissing', { env: keyEnv })}${C.reset}`);
   }
 
   try {
@@ -86,16 +83,21 @@ async function printDryRunPlan(
         config.storage.prefix
       );
       for (const del of deletions) {
-        console.log(`${C.yellow}  [rotation] serait supprimé :${C.reset} ${del.key}`);
+        console.log(`${C.yellow}  ${t('backup.planRotationLine', { key: del.key })}${C.reset}`);
         total++;
       }
     }
     console.log(
-      `\n${C.dim}– Rotation GFS prévisionnelle : ${total} archive(s) à purger (rétention ${config.retention.daily}/${config.retention.weekly}/${config.retention.monthly}).${C.reset}`
+      `\n${C.dim}– ${t('backup.planRotationSummary', {
+        count: total,
+        daily: config.retention.daily,
+        weekly: config.retention.weekly,
+        monthly: config.retention.monthly
+      })}${C.reset}`
     );
   } catch (err) {
     console.log(
-      `\n${C.yellow}⚠️  Aperçu rotation ignoré (${err instanceof Error ? err.message : String(err)}).${C.reset}`
+      `\n${C.yellow}⚠️  ${t('backup.planRotationSkipped', { message: err instanceof Error ? err.message : String(err) })}${C.reset}`
     );
   }
 }
@@ -126,11 +128,11 @@ export async function uploadToTiers(
 ): Promise<void> {
   const { primary, copies } = planUploadTargets(now, stamp, config, kind, ext);
   await s3.uploadFile(primary, filePath);
-  console.log(`${C.green}☁️  Téléversé :${C.reset} ${primary}`);
+  console.log(`${C.green}☁️  ${t('backup.uploaded', { key: primary })}${C.reset}`);
 
   for (const dest of copies) {
     await s3.copyObject(primary, dest);
-    console.log(`${C.green}☁️  Copié (serveur-side) :${C.reset} ${dest}`);
+    console.log(`${C.green}☁️  ${t('backup.copied', { key: dest })}${C.reset}`);
   }
 }
 
@@ -151,9 +153,9 @@ export async function applyRotation(
     const deletions = planRotation(keys, config.project, kind, config.retention, config.storage.prefix);
     for (const del of deletions) {
       await s3.deleteObject(del.key);
-      console.log(`${C.dim}🗑️  Rotation GFS : supprimé ${del.key}${C.reset}`);
+      console.log(`${C.dim}🗑️  ${t('backup.rotatedDeleted', { key: del.key })}${C.reset}`);
     }
-    console.log(`${C.dim}– Rotation (${kind}) : ${deletions.length} archive(s) purgée(s)${C.reset}`);
+    console.log(`${C.dim}– ${t('backup.rotationSummary', { kind, count: deletions.length })}${C.reset}`);
   }
 }
 
@@ -168,10 +170,10 @@ export async function runBackup(argv: string[]): Promise<void> {
   const outDir = path.resolve(getStringFlag(parsed, 'out-dir') ?? '.backups');
 
   if (dbOnly && filesOnly) {
-    throw new Error('Options incompatibles : --db-only et --files-only');
+    throw new Error(t('backup.incompatibleDbFiles'));
   }
   if (dryRun && skipUpload) {
-    throw new Error('Options incompatibles : --dry-run et --skip-upload');
+    throw new Error(t('backup.incompatibleDryRun'));
   }
 
   const now = new Date();
@@ -180,7 +182,7 @@ export async function runBackup(argv: string[]): Promise<void> {
   const runFiles = !dbOnly && config.files.enabled;
 
   if (!runDb && !runFiles) {
-    console.log(`${C.yellow}⚠️  Aucune cible active (database.driver=none et files.enabled=false).${C.reset}`);
+    console.log(`${C.yellow}⚠️  ${t('backup.noTargets')}${C.reset}`);
     return;
   }
 
@@ -194,13 +196,13 @@ export async function runBackup(argv: string[]): Promise<void> {
   const s3 = skipUpload ? null : createS3AdapterFromEnv(config.storage);
   const uploadedKinds: BackupKind[] = [];
 
-  console.log(`\n${C.bold}🔐 Sauvegarde [${config.project}] → ${stamp}${C.reset}`);
+  console.log(`\n${C.bold}🔐 ${t('backup.started', { project: config.project, stamp })}${C.reset}`);
 
   if (runDb) {
     const adapter = createDatabaseAdapter(config.database);
     if (adapter) {
       const dumpPath = path.join(outDir, `db-${stamp}.${adapter.extension}`);
-      console.log(`${C.dim}– Export base (${adapter.driver})…${C.reset}`);
+      console.log(`${C.dim}– ${t('backup.exporting', { driver: adapter.driver })}${C.reset}`);
       const dump = await adapter.exportDump(dumpPath);
       const encPath = `${dumpPath}.gz.enc`;
       await encryptStreamToFile(fs.createReadStream(dump.filePath), encPath, keyHex, {
@@ -209,14 +211,12 @@ export async function runBackup(argv: string[]): Promise<void> {
       fs.rmSync(dump.filePath, { force: true });
       const size = fs.statSync(encPath).size;
 
-      console.log(
-        `${C.cyan}📦 Base chiffrée :${C.reset} ${formatBytes(size)}${
-          dump.tables !== undefined ? ` (${dump.tables} tables, ${dump.rows} lignes)` : ''
-        }`
-      );
+      const suffix =
+        dump.tables !== undefined ? ` ${t('backup.tablesRows', { tables: dump.tables, rows: dump.rows ?? 0 })}` : '';
+      console.log(`${C.cyan}📦 ${t('backup.dbEncrypted', { size: formatBytes(size) })}${C.reset}${suffix}`);
 
       if (skipUpload) {
-        console.log(`${C.yellow}⏭️  --skip-upload : archive locale → ${encPath}${C.reset}`);
+        console.log(`${C.yellow}⏭️  ${t('backup.skipUploadLocal', { path: encPath })}${C.reset}`);
       } else if (s3) {
         await uploadToTiers(s3, config, 'database', encPath, now, stamp, adapter.extension);
         uploadedKinds.push('database');
@@ -227,17 +227,17 @@ export async function runBackup(argv: string[]): Promise<void> {
 
   if (runFiles) {
     const tarPath = path.join(outDir, `site-${stamp}.tar.gz`);
-    console.log(`${C.dim}– Archivage fichiers (tar.gz)…${C.reset}`);
+    console.log(`${C.dim}– ${t('backup.archivingFiles')}${C.reset}`);
     createTarGz(tarPath, config.files.include, config.files.exclude);
     const encPath = `${tarPath}.enc`;
     await encryptStreamToFile(fs.createReadStream(tarPath), encPath, keyHex);
     fs.rmSync(tarPath, { force: true });
     const size = fs.statSync(encPath).size;
 
-    console.log(`${C.cyan}📦 Fichiers chiffrés :${C.reset} ${formatBytes(size)}`);
+    console.log(`${C.cyan}📦 ${t('backup.filesEncrypted', { size: formatBytes(size) })}${C.reset}`);
 
     if (skipUpload) {
-      console.log(`${C.yellow}⏭️  --skip-upload : archive locale → ${encPath}${C.reset}`);
+      console.log(`${C.yellow}⏭️  ${t('backup.skipUploadLocal', { path: encPath })}${C.reset}`);
     } else if (s3) {
       await uploadToTiers(s3, config, 'site', encPath, now, stamp, 'tar');
       uploadedKinds.push('site');
@@ -249,5 +249,5 @@ export async function runBackup(argv: string[]): Promise<void> {
     await applyRotation(s3, config, uploadedKinds, skipRotation);
   }
 
-  console.log(`\n${C.green}✅ Sauvegarde terminée.${C.reset}`);
+  console.log(`\n${C.green}✅ ${t('backup.done')}${C.reset}`);
 }

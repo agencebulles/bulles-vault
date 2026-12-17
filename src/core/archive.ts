@@ -6,6 +6,7 @@
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import { gunzipSync, gzipSync } from 'node:zlib';
+import { t } from '../i18n.js';
 
 export const DEFAULT_GZIP_LEVEL = 6;
 
@@ -15,7 +16,7 @@ export function getGzipLevel(): number {
   if (raw === undefined || raw.trim() === '') return DEFAULT_GZIP_LEVEL;
   const level = Number(raw);
   if (!Number.isInteger(level) || level < 1 || level > 9) {
-    throw new Error(`VAULT_GZIP_LEVEL invalide : "${raw}" (entier entre 1 et 9 attendu)`);
+    throw new Error(t('common.errGzipLevel', { raw }));
   }
   return level;
 }
@@ -48,16 +49,16 @@ export function listTarGzEntries(tarPath: string): string[] {
 
 function assertSafeEntryPath(entry: string): void {
   if (entry.includes('\0')) {
-    throw new Error(`Archive refusée — nom d'entrée invalide (octet NUL) : ${JSON.stringify(entry)}`);
+    throw new Error(t('archive.null', { entry: JSON.stringify(entry) }));
   }
   if (entry.startsWith('/') || entry.startsWith('\\') || /^[A-Za-z]:/.test(entry)) {
-    throw new Error(`Archive refusée — chemin absolu interdit : ${entry}`);
+    throw new Error(t('archive.absolute', { entry }));
   }
   if (entry.includes('\\')) {
-    throw new Error(`Archive refusée — séparateur Windows interdit : ${entry}`);
+    throw new Error(t('archive.windows', { entry }));
   }
   if (entry.split('/').some((segment) => segment === '..')) {
-    throw new Error(`Archive refusée — traversée de chemin interdite (..) : ${entry}`);
+    throw new Error(t('archive.traversal', { entry }));
   }
 }
 
@@ -69,17 +70,17 @@ function assertSafeLinkTargets(tarPath: string): void {
     if (type !== 'l' && type !== 'h') continue;
     const marker = line.includes(' -> ') ? ' -> ' : line.includes(' link to ') ? ' link to ' : null;
     if (!marker) {
-      throw new Error(`Archive refusée — lien non analysable : ${line.trim()}`);
+      throw new Error(t('archive.linkUnparseable', { line: line.trim() }));
     }
     const target = line.slice(line.indexOf(marker) + marker.length).trim();
     if (!target) {
-      throw new Error(`Archive refusée — lien sans cible : ${line.trim()}`);
+      throw new Error(t('archive.linkNoTarget', { line: line.trim() }));
     }
     if (target.startsWith('/') || /^[A-Za-z]:/.test(target) || target.includes('\\')) {
-      throw new Error(`Archive refusée — lien sortant ou absolu interdit : ${target}`);
+      throw new Error(t('archive.linkOutgoing', { target }));
     }
     if (target.split('/').some((segment) => segment === '..')) {
-      throw new Error(`Archive refusée — lien remontant l'arborescence interdit : ${target}`);
+      throw new Error(t('archive.linkParent', { target }));
     }
   }
 }

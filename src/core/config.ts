@@ -4,6 +4,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { z } from 'zod';
+import { t } from '../i18n.js';
 
 export const CONFIG_FILENAME = 'vault.config.json';
 
@@ -30,7 +31,7 @@ export type DatabaseDriver = z.infer<typeof DatabaseDriverSchema>;
 
 export const VaultConfigSchema = z.object({
   $schema: z.string().optional(),
-  project: z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'Le nom du projet doit être en kebab-case (ex. mon-saas)'),
+  project: z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, t('common.projectKebab')),
   database: z
     .object({
       driver: DatabaseDriverSchema,
@@ -84,13 +85,13 @@ export type VaultConfig = z.infer<typeof VaultConfigSchema>;
 export function loadConfig(configPath?: string): { config: VaultConfig; path: string } {
   const resolved = path.resolve(configPath ?? CONFIG_FILENAME);
   if (!fs.existsSync(resolved)) {
-    throw new Error(`Configuration introuvable : ${resolved}. Exécutez "vault init" pour l'initialiser.`);
+    throw new Error(t('common.configNotFound', { path: resolved }));
   }
   const raw = JSON.parse(fs.readFileSync(resolved, 'utf8')) as unknown;
   const parsed = VaultConfigSchema.safeParse(raw);
   if (!parsed.success) {
     const details = parsed.error.issues.map((i) => `  - ${i.path.join('.') || 'racine'}: ${i.message}`).join('\n');
-    throw new Error(`Configuration invalide (${resolved}) :\n${details}`);
+    throw new Error(`${t('common.configInvalid', { path: resolved })}\n${details}`);
   }
   return { config: parsed.data, path: resolved };
 }

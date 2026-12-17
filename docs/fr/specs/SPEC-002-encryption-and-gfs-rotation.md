@@ -1,5 +1,7 @@
 # SPEC-002 — Chiffrement client & rotation GFS
 
+> [English](../../specs/SPEC-002-encryption-and-gfs-rotation.md) | Français
+
 - **Statut** : Brouillon (reprise du socle validé `agencebulles-website`)
 
 ## 1. Chiffrement côté client (Zero-Knowledge Cloud)

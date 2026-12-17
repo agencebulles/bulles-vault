@@ -6,6 +6,7 @@
  */
 import fs from 'node:fs';
 import * as dotenv from 'dotenv';
+import { applyLangFlag, initLocaleFromEnv, t } from '../i18n.js';
 import { COMMAND_SPECS, renderCommandHelp } from './args.js';
 import { runBackup } from './commands/backup.js';
 import { runDeleteInteractive } from './commands/delete.js';
@@ -31,23 +32,24 @@ function printHelp(): void {
   const commands = Object.entries(COMMAND_SPECS)
     .map(([name, spec]) => {
       const usage = `vault ${name}`.padEnd(12);
-      return `  ${usage}  ${spec.summary}`;
+      return `  ${usage}  ${t(spec.summary)}`;
     })
     .join('\n');
 
   console.log(`
-${C.bold}${C.pink}Bulles Vault${C.reset} ${C.dim}v${VERSION}${C.reset} — Sauvegardes chiffrées AES-256-GCM multi-DB / multi-S3
+${C.bold}${C.pink}Bulles Vault${C.reset} ${C.dim}v${VERSION}${C.reset} — ${t('help.tagline')}
 
-${C.bold}Usage :${C.reset}
-  vault                      Lance le menu interactif
+${C.bold}${t('help.usageHeader')}${C.reset}
+  vault                      ${t('help.menuLine')}
 ${commands}
 
-${C.bold}Global :${C.reset}
-  -h, --help                 Affiche cette aide
-  -v, --version              Affiche la version
-  vault <commande> --help    Aide détaillée d'une commande
+${C.bold}${t('help.globalHeader')}${C.reset}
+  -h, --help                 ${t('help.helpLine')}
+  -v, --version              ${t('help.versionLine')}
+  --lang <en|fr>             ${t('help.langLine')}
+  vault <command> --help     ${t('help.commandHelpLine')}
 
-${C.bold}Codes de sortie :${C.reset} 0 ok · 1 erreur · 2 usage · 3 échec de vérification
+${C.bold}${t('help.exitCodes')}${C.reset} ${t('help.exitCodesLine')}
 `);
 }
 
@@ -58,19 +60,19 @@ function printCommandHelp(command: string): void {
 async function runInteractiveMenu(): Promise<void> {
   while (true) {
     console.log('');
-    const action = await selectPrompt('Bulles Vault — Menu principal', [
-      { label: 'Sauvegarde complète (DB + Fichiers)', hint: 'compression + AES-256-GCM + S3/R2', value: 'backup-all' },
-      { label: 'Sauvegarde Base de données seule', hint: '--db-only', value: 'backup-db' },
-      { label: 'Sauvegarde Fichiers seuls', hint: '--files-only', value: 'backup-files' },
-      { label: 'Simulation locale sans upload', hint: '--skip-upload', value: 'backup-local' },
-      { label: 'Lister les sauvegardes distantes', hint: 'palier, date, taille', value: 'list' },
-      { label: 'Vérifier intégrité distante', hint: 'déchiffrement + integrity_check', value: 'verify' },
-      { label: 'Restaurer une sauvegarde', hint: 'extraction sûre dans .restore/', value: 'restore' },
-      { label: 'Purger selon rotation GFS', hint: 'vault prune', value: 'prune' },
-      { label: 'Supprimer une sauvegarde', hint: 'double confirmation SUPPRIMER', value: 'delete' },
-      { label: 'Initialiser un projet', hint: 'vault init', value: 'init' },
-      { label: 'Diagnostic (config, S3, DB, sauvegardes)', hint: 'vault doctor', value: 'doctor' },
-      { label: 'Quitter', value: 'quit' }
+    const action = await selectPrompt(t('menu.title'), [
+      { label: t('menu.backupAll'), hint: t('menu.backupAllHint'), value: 'backup-all' },
+      { label: t('menu.backupDb'), hint: '--db-only', value: 'backup-db' },
+      { label: t('menu.backupFiles'), hint: '--files-only', value: 'backup-files' },
+      { label: t('menu.backupLocal'), hint: '--skip-upload', value: 'backup-local' },
+      { label: t('menu.list'), hint: t('menu.listHint'), value: 'list' },
+      { label: t('menu.verify'), hint: t('menu.verifyHint'), value: 'verify' },
+      { label: t('menu.restore'), hint: t('menu.restoreHint'), value: 'restore' },
+      { label: t('menu.prune'), hint: 'vault prune', value: 'prune' },
+      { label: t('menu.delete'), hint: t('menu.deleteHint'), value: 'delete' },
+      { label: t('menu.init'), hint: 'vault init', value: 'init' },
+      { label: t('menu.doctor'), hint: 'vault doctor', value: 'doctor' },
+      { label: t('menu.quit'), value: 'quit' }
     ]);
 
     if (!action || action === 'quit') break;
@@ -113,13 +115,22 @@ async function runInteractiveMenu(): Promise<void> {
       }
     } catch (err) {
       const hint = err instanceof CliError && err.hint ? ` ${C.dim}(${err.hint})${C.reset}` : '';
-      console.error(`\n${C.red}❌ Erreur :${C.reset} ${err instanceof Error ? err.message : String(err)}${hint}`);
+      console.error(
+        `\n${C.red}❌ ${t('help.errorPrefix')}${C.reset} ${err instanceof Error ? err.message : String(err)}${hint}`
+      );
     }
   }
 }
 
 async function main(): Promise<void> {
-  const argv = process.argv.slice(2);
+  initLocaleFromEnv();
+  let argv: string[];
+  try {
+    argv = applyLangFlag(process.argv.slice(2));
+  } catch (err) {
+    // Message bilingue selon la locale courante (anglais par défaut)
+    throw new CliError(err instanceof Error ? err.message : String(err), 2, 'Usage: vault --lang <en|fr>');
+  }
   applyColorPolicy();
   if (argv.includes('--ci') || argv.includes('--no-color')) {
     disableColors();
@@ -147,7 +158,7 @@ async function main(): Promise<void> {
     const target = rest[0];
     if (target) {
       if (!COMMAND_SPECS[target]) {
-        throw new UsageError(`Commande inconnue : ${target}`, 'vault --help');
+        throw new UsageError(t('args.unknownCommand', { cmd: target }), 'vault --help');
       }
       printCommandHelp(target);
     } else {
@@ -157,7 +168,7 @@ async function main(): Promise<void> {
   }
 
   if (!COMMAND_SPECS[cmd]) {
-    throw new UsageError(`Commande inconnue : ${cmd}`, 'vault --help');
+    throw new UsageError(t('args.unknownCommand', { cmd }), 'vault --help');
   }
 
   if (rest.some((token) => token === '-h' || token === '--help')) {

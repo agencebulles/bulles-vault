@@ -7,6 +7,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { createClient, type InValue } from '@libsql/client';
+import { t } from '../../i18n.js';
 import { verifySqliteDatabase } from './sqlite.js';
 import type { DatabaseAdapter, DumpResult, RestoreOptions, VerifyResult } from './types.js';
 
@@ -25,12 +26,12 @@ export class TursoAdapter implements DatabaseAdapter {
     const resolvedOut = path.resolve(outPath);
     fs.mkdirSync(path.dirname(resolvedOut), { recursive: true });
     if (fs.existsSync(resolvedOut)) {
-      throw new Error(`Le fichier de sortie existe déjà : ${resolvedOut}`);
+      throw new Error(t('common.errOutputExists', { path: resolvedOut }));
     }
 
     const isFile = this.sourceUrl.startsWith('file:');
     if (!isFile && !this.authToken) {
-      throw new Error(`Jeton Turso absent pour ${this.sourceUrl}`);
+      throw new Error(t('common.tursoTokenMissing', { url: this.sourceUrl }));
     }
 
     const source = createClient({
@@ -41,7 +42,7 @@ export class TursoAdapter implements DatabaseAdapter {
 
     const readOnly = async (sql: string) => {
       if (!/^\s*(select|pragma)\b/i.test(sql)) {
-        throw new Error('Écriture refusée par le garde-fou lecture seule');
+        throw new Error(t('common.readOnlyGuard'));
       }
       return (await source.execute(sql)).rows;
     };
@@ -89,7 +90,7 @@ export class TursoAdapter implements DatabaseAdapter {
         const localCountRes = await local.execute(`SELECT count(*) AS n FROM ${quoteIdent(table)}`);
         const actual = Number(localCountRes.rows[0]?.n ?? 0);
         if (actual !== expected) {
-          throw new Error(`Divergence de volume sur ${table} : source=${expected}, export=${actual}`);
+          throw new Error(t('common.tursoDivergence', { table, expected, actual }));
         }
         totalRows += actual;
       }
@@ -113,7 +114,7 @@ export class TursoAdapter implements DatabaseAdapter {
   async restoreDump(filePath: string, opts: RestoreOptions): Promise<void> {
     const verify = await verifySqliteDatabase(filePath);
     if (!verify.ok) {
-      throw new Error(`Restauration refusée — archive invalide : ${verify.details}`);
+      throw new Error(t('common.errRestoreInvalid', { details: verify.details }));
     }
 
     if (opts.targetUrl.startsWith('file:')) {
@@ -129,10 +130,10 @@ export class TursoAdapter implements DatabaseAdapter {
 
     const host = new URL(opts.targetUrl).host;
     if (opts.confirmHost !== host) {
-      throw new Error(`Confirmation hôte requise pour restaurer vers ${host} (--confirm-host ${host})`);
+      throw new Error(t('common.errConfirmHost', { host }));
     }
     if (!opts.authToken) {
-      throw new Error(`Jeton Turso absent pour restaurer vers ${host}`);
+      throw new Error(t('common.tursoTokenMissing', { url: host }));
     }
 
     const src = createClient({ url: `file:${path.resolve(filePath)}` });

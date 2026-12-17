@@ -1,5 +1,7 @@
 # SPEC-003 — Restauration vérifiée en un clic
 
+> [English](../../specs/SPEC-003-verified-restore.md) | Français
+
 - **Statut** : Brouillon
 
 ## 1. Processus de restauration (`vault restore`)

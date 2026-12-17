@@ -5,6 +5,7 @@ import { createS3AdapterFromEnv } from '../../adapters/storage/s3.js';
 import type { StorageAdapter, StoredObject } from '../../adapters/storage/types.js';
 import { loadConfig, type VaultConfig } from '../../core/config.js';
 import { type BackupKind, type BackupRef, normalizePrefix, parseBackupObjectKey } from '../../core/rotation.js';
+import { t } from '../../i18n.js';
 import { getBoolFlag, getStringFlag, parseCommandArgs } from '../args.js';
 import { C, formatBytes } from '../ui.js';
 
@@ -65,11 +66,11 @@ export async function runList(argv: string[]): Promise<void> {
   }
 
   if (entries.length === 0) {
-    console.log(`${C.yellow}Aucune sauvegarde trouvée sur le stockage distant.${C.reset}`);
+    console.log(`${C.yellow}${t('list.none')}${C.reset}`);
     return;
   }
 
-  console.log(`\n${C.bold}📚 Sauvegardes distantes (${entries.length})${C.reset}\n`);
+  console.log(`\n${C.bold}📚 ${t('list.title', { count: entries.length })}${C.reset}\n`);
   for (const { ref, size } of entries) {
     const kindBadge = ref.kind === 'database' ? `${C.cyan}DB  ${C.reset}` : `${C.pink}SITE${C.reset}`;
     const tierBadge = ref.tier.padEnd(7);

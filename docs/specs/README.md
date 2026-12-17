@@ -1,9 +1,11 @@
-# Spécifications techniques — Bulles Vault
+# Technical specifications — Bulles Vault
 
-> Spécifications du CLI Open Source universel multi-DB / multi-S3.
+> English | [Français](../fr/specs/README.md)
 
-| ID | Titre | Statut |
+> Specifications for the universal multi-DB / multi-S3 Open Source CLI.
+
+| ID | Title | Status |
 | --- | --- | --- |
-| [SPEC-001](SPEC-001-cli-et-adaptateurs.md) | CLI universel, configuration `vault.config.json` & adaptateurs (`turso`, `sqlite`, `postgres`, `mysql`, `s3`) | Implémenté (v0.3.0) |
-| [SPEC-002](SPEC-002-chiffrement-et-rotation-gfs.md) | Chiffrement client AES-256-GCM (`ABK1`) & rotation GFS (`7/4/3`) | Implémenté (v0.3.0) |
-| [SPEC-003](SPEC-003-restauration-verifiee.md) | Restauration vérifiée en un clic & garde-fous | Implémenté (v0.3.0) |
+| [SPEC-001](SPEC-001-cli-and-adapters.md) | Universal CLI, `vault.config.json` configuration & adapters (`turso`, `sqlite`, `postgres`, `mysql`, `s3`) | Implemented (v0.3.0) |
+| [SPEC-002](SPEC-002-encryption-and-gfs-rotation.md) | Client-side AES-256-GCM encryption (`ABK1`) & GFS rotation (`7/4/3`) | Implemented (v0.3.0) |
+| [SPEC-003](SPEC-003-verified-restore.md) | Verified one-click restore & safeguards | Implemented (v0.3.0) |

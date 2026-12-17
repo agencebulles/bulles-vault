@@ -2,6 +2,7 @@
  * Utilitaires d'interface terminal (couleurs, sélecteur ↑/↓, saisies).
  */
 import readline from 'node:readline';
+import { t } from '../i18n.js';
 
 export const C = {
   reset: '\x1b[0m',
@@ -53,7 +54,7 @@ export async function selectPrompt<T>(title: string, options: MenuOption<T>[]): 
       const o = options[i];
       console.log(`  ${i + 1}. ${o.label}${o.hint ? ` (${o.hint})` : ''}`);
     }
-    const ans = await new Promise<string>((res) => rl.question('Choix (numéro, q pour quitter) : ', res));
+    const ans = await new Promise<string>((res) => rl.question(t('ui.choicePrompt'), res));
     rl.close();
     if (ans.trim().toLowerCase() === 'q') return null;
     const idx = Number.parseInt(ans.trim(), 10) - 1;
@@ -65,9 +66,7 @@ export async function selectPrompt<T>(title: string, options: MenuOption<T>[]): 
     if (!first) {
       process.stdout.write(`\x1b[${options.length + 1}A`);
     }
-    process.stdout.write(
-      `\x1b[2K${C.bold}${C.pink}◆ ${title}${C.reset} ${C.dim}(↑/↓, Entrée, q pour retour)${C.reset}\n`
-    );
+    process.stdout.write(`\x1b[2K${C.bold}${C.pink}◆ ${title}${C.reset} ${C.dim}${t('ui.promptHint')}${C.reset}\n`);
     for (let i = 0; i < options.length; i++) {
       const opt = options[i];
       const active = i === index;

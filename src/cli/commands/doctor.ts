@@ -12,6 +12,7 @@ import type { StorageAdapter, StoredObject } from '../../adapters/storage/types.
 import { loadConfig, type VaultConfig } from '../../core/config.js';
 import { parseEncryptionKey } from '../../core/crypto.js';
 import { type BackupKind, normalizePrefix, parseBackupObjectKey } from '../../core/rotation.js';
+import { t } from '../../i18n.js';
 import { getBoolFlag, getStringFlag, parseCommandArgs } from '../args.js';
 import { CliError } from '../errors.js';
 import { C } from '../ui.js';
@@ -66,33 +67,37 @@ function readEnvWithLegacy(
 async function checkDatabase(config: VaultConfig): Promise<DoctorCheck> {
   const db = config.database;
   if (db.driver === 'none') {
-    return check('database', 'ok', 'Aucune base configurée (driver=none)');
+    return check('database', 'ok', t('doctor.noDb'));
   }
 
   const url = process.env[db.urlEnv];
   if (!url) {
-    return check('database', 'fail', `Variable ${db.urlEnv} absente`);
+    return check('database', 'fail', t('doctor.envMissing', { env: db.urlEnv }));
   }
 
   switch (db.driver) {
     case 'sqlite': {
       const filePath = path.resolve(url.startsWith('file:') ? url.slice('file:'.length) : url);
       if (!fs.existsSync(filePath)) {
-        return check('database', 'fail', `Fichier SQLite introuvable : ${filePath}`);
+        return check('database', 'fail', t('doctor.sqliteMissing', { path: filePath }));
       }
-      return check('database', 'ok', `SQLite accessible (${filePath})`);
+      return check('database', 'ok', t('doctor.dbOkSqlite', { path: filePath }));
     }
     case 'turso': {
       const token = db.tokenEnv ? process.env[db.tokenEnv] : process.env.TURSO_AUTH_TOKEN;
       if (!token) {
-        return check('database', 'fail', `Jeton Turso absent (${db.tokenEnv ?? 'TURSO_AUTH_TOKEN'})`);
+        return check('database', 'fail', t('doctor.tokenMissing', { env: db.tokenEnv ?? 'TURSO_AUTH_TOKEN' }));
       }
       const client = createClient({ url, authToken: token });
       try {
         await client.execute('SELECT 1');
-        return check('database', 'ok', `Turso joignable (${new URL(url).host})`);
+        return check('database', 'ok', t('doctor.dbOkTurso', { host: new URL(url).host }));
       } catch (err) {
-        return check('database', 'fail', `Turso injoignable : ${err instanceof Error ? err.message : String(err)}`);
+        return check(
+          'database',
+          'fail',
+          t('doctor.tursoUnreachable', { message: err instanceof Error ? err.message : String(err) })
+        );
       } finally {
         client.close();
       }
@@ -102,34 +107,42 @@ async function checkDatabase(config: VaultConfig): Promise<DoctorCheck> {
       const binary = db.driver === 'postgres' ? 'pg_dump' : 'mysqldump';
       const bin = spawnSync(binary, ['--version'], { encoding: 'utf8' });
       if (bin.status !== 0) {
-        return check('database', 'fail', `Binaire ${binary} introuvable ou non exécutable`);
+        return check('database', 'fail', t('doctor.binaryMissing', { binary }));
       }
       try {
         new URL(url);
       } catch {
-        return check('database', 'fail', `URL invalide dans ${db.urlEnv}`);
+        return check('database', 'fail', t('doctor.invalidUrl', { env: db.urlEnv }));
       }
       return check(
         'database',
         'ok',
-        `${binary} disponible (${bin.stdout.trim() || 'version inconnue'}), URL ${db.driver} valide`
+        t('doctor.dbOkUrlOnly', {
+          binary,
+          version: bin.stdout.trim() || t('doctor.unknownVersion'),
+          driver: db.driver
+        })
       );
     }
     case 'mongodb':
-      return check('database', 'fail', 'Adaptateur mongodb prévu en v0.3+ (voir docs/ROADMAP.md)');
+      return check('database', 'fail', t('common.errMongodbPlanned'));
   }
 }
 
 function checkEncryptionKey(config: VaultConfig): DoctorCheck {
   const raw = process.env[config.encryption.keyEnv] || process.env.BACKUP_ENCRYPTION_KEY;
   if (!raw) {
-    return check('encryption', 'fail', `Clé absente : définissez ${config.encryption.keyEnv}`);
+    return check('encryption', 'fail', t('doctor.keyMissing', { env: config.encryption.keyEnv }));
   }
   try {
     parseEncryptionKey(raw);
-    return check('encryption', 'ok', `Clé AES-256 valide (${config.encryption.keyEnv})`);
+    return check('encryption', 'ok', t('doctor.keyOk', { env: config.encryption.keyEnv }));
   } catch (err) {
-    return check('encryption', 'fail', err instanceof Error ? err.message : String(err));
+    return check(
+      'encryption',
+      'fail',
+      t('doctor.invalidKey', { message: err instanceof Error ? err.message : String(err) })
+    );
   }
 }
 
@@ -145,20 +158,17 @@ function checkBackups(config: VaultConfig, objects: StoredObject[], kinds: Backu
 
     const latest = refs[0];
     if (!latest) {
-      checks.push(check(`backup:${kind}`, 'fail', `Aucune sauvegarde ${kind} distante`));
+      checks.push(check(`backup:${kind}`, 'fail', t('doctor.noBackup', { kind })));
       continue;
     }
 
     const ageHours = Math.max(0, (now - stampToDate(latest.stamp).getTime()) / 3_600_000);
     const rounded = Math.round(ageHours);
     const status: CheckStatus = ageHours > STALE_FAIL_HOURS ? 'fail' : ageHours > STALE_WARN_HOURS ? 'warn' : 'ok';
-    const suffix =
-      status === 'ok'
-        ? `il y a ${rounded} h`
-        : status === 'warn'
-          ? `en retard (${rounded} h)`
-          : `trop ancienne (${rounded} h)`;
-    checks.push(check(`backup:${kind}`, status, `Dernière ${kind} : ${latest.stamp} (${latest.tier}), ${suffix}`));
+    const key = status === 'ok' ? 'doctor.backupFresh' : status === 'warn' ? 'doctor.backupWarn' : 'doctor.backupFail';
+    checks.push(
+      check(`backup:${kind}`, status, t(key, { kind, stamp: latest.stamp, tier: latest.tier, age: rounded }))
+    );
   }
 
   return checks;
@@ -181,7 +191,7 @@ export async function buildDoctorReport(configPath?: string, deps: DoctorDeps = 
     };
   }
 
-  checks.push(check('config', 'ok', `${config.project} (${resolvedConfigPath})`));
+  checks.push(check('config', 'ok', t('doctor.configOk', { project: config.project, path: resolvedConfigPath })));
   checks.push(checkEncryptionKey(config));
 
   const requiredKinds: BackupKind[] = [];
@@ -198,23 +208,23 @@ export async function buildDoctorReport(configPath?: string, deps: DoctorDeps = 
   if (!readEnvWithLegacy(config, 'secretKey')) missing.push(storage.secretKeyEnv);
 
   if (missing.length > 0) {
-    checks.push(check('storage', 'fail', `Variables manquantes : ${missing.join(', ')}`));
+    checks.push(check('storage', 'fail', t('doctor.storageMissing', { vars: missing.join(', ') })));
     for (const kind of requiredKinds) {
-      checks.push(check(`backup:${kind}`, 'fail', 'Non vérifiable (stockage indisponible)'));
+      checks.push(check(`backup:${kind}`, 'fail', t('doctor.notVerifiable')));
     }
   } else {
     try {
       const s3 = deps.storage ?? createS3AdapterFromEnv(storage);
       const prefix = `${normalizePrefix(storage.prefix)}${config.project}/`;
       const objects = await s3.listObjects(prefix);
-      checks.push(check('storage', 'ok', `Stockage S3 accessible (${objects.length} objet(s) sous ${prefix})`));
+      checks.push(check('storage', 'ok', t('doctor.storageOk', { count: objects.length, prefix })));
       checks.push(...checkBackups(config, objects, requiredKinds));
     } catch (err) {
       checks.push(
-        check('storage', 'fail', `Stockage S3 inaccessible : ${err instanceof Error ? err.message : String(err)}`)
+        check('storage', 'fail', t('doctor.storageFail', { message: err instanceof Error ? err.message : String(err) }))
       );
       for (const kind of requiredKinds) {
-        checks.push(check(`backup:${kind}`, 'fail', 'Non vérifiable (stockage indisponible)'));
+        checks.push(check(`backup:${kind}`, 'fail', t('doctor.notVerifiable')));
       }
     }
   }
@@ -236,19 +246,23 @@ export async function runDoctor(argv: string[]): Promise<void> {
   if (jsonMode) {
     console.log(JSON.stringify(report, null, 2));
   } else {
-    console.log(`\n${C.bold}Diagnostic Bulles Vault${C.reset}\n`);
+    console.log(`\n${C.bold}${t('doctor.title')}${C.reset}\n`);
     for (const c of report.checks) {
       console.log(`  ${badge(c.status)} ${c.id.padEnd(16)} ${c.details}`);
     }
     const fails = report.checks.filter((c) => c.status === 'fail').length;
     const warns = report.checks.filter((c) => c.status === 'warn').length;
     console.log(
-      `\n${report.ok ? C.green : C.red}${report.ok ? 'Diagnostic OK' : 'Diagnostic en échec'}${C.reset} — ${fails} échec(s), ${warns} avertissement(s).\n`
+      `\n${report.ok ? C.green : C.red}${t('doctor.summaryLine', {
+        status: t(report.ok ? 'doctor.summaryOk' : 'doctor.summaryFail'),
+        fails,
+        warns
+      })}${C.reset}\n`
     );
   }
 
   if (!report.ok) {
     const fails = report.checks.filter((c) => c.status === 'fail').length;
-    throw new CliError(`Diagnostic en échec : ${fails} contrôle(s).`, 1);
+    throw new CliError(t('doctor.failThrow', { fails }), 1);
   }
 }
