@@ -9,6 +9,7 @@ import * as dotenv from 'dotenv';
 import { COMMAND_SPECS, renderCommandHelp } from './args.js';
 import { runBackup } from './commands/backup.js';
 import { runDeleteInteractive } from './commands/delete.js';
+import { runDoctor } from './commands/doctor.js';
 import { runInit } from './commands/init.js';
 import { runList } from './commands/list.js';
 import { runPrune } from './commands/prune.js';
@@ -68,6 +69,7 @@ async function runInteractiveMenu(): Promise<void> {
       { label: 'Purger selon rotation GFS', hint: 'vault prune', value: 'prune' },
       { label: 'Supprimer une sauvegarde', hint: 'double confirmation SUPPRIMER', value: 'delete' },
       { label: 'Initialiser un projet', hint: 'vault init', value: 'init' },
+      { label: 'Diagnostic (config, S3, DB, sauvegardes)', hint: 'vault doctor', value: 'doctor' },
       { label: 'Quitter', value: 'quit' }
     ]);
 
@@ -94,7 +96,7 @@ async function runInteractiveMenu(): Promise<void> {
           await runVerify([]);
           break;
         case 'restore':
-          await runRestore([]);
+          await runRestore(['--interactive']);
           break;
         case 'prune':
           await runPrune([]);
@@ -104,6 +106,9 @@ async function runInteractiveMenu(): Promise<void> {
           break;
         case 'init':
           await runInit([]);
+          break;
+        case 'doctor':
+          await runDoctor([]);
           break;
       }
     } catch (err) {
@@ -181,6 +186,9 @@ async function main(): Promise<void> {
       break;
     case 'delete':
       await runDeleteInteractive(rest);
+      break;
+    case 'doctor':
+      await runDoctor(rest);
       break;
   }
 }

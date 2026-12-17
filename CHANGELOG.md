@@ -5,6 +5,8 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnage [Se
 ## [Unreleased]
 
 ### Ajouté
+- Commande `vault doctor` (rapport lisible ou `--json`, exit 1 si échec) : config, clé, stockage S3, base de données et ancienneté des sauvegardes.
+- Restauration guidée `vault restore --interactive` : choix du palier, de la date, récapitulatif et confirmations (mode sûr puis application cible).
 - Parser d'arguments strict (`--flag=valeur`, options inconnues rejetées, arguments positionnels refusés), aide par sous-commande (`vault <cmd> --help` n'exécute rien), `-v/--version`.
 - Codes de sortie standardisés (0 ok, 1 erreur, 2 usage, 3 échec vérification) et `--dry-run` réel sur `backup`/`delete` (aucune écriture).
 - `--ci` / `--no-color` : couleurs désactivées hors TTY ou sur demande.

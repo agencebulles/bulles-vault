@@ -24,6 +24,13 @@ npx bulles-vault verify --tier daily       # exit 3 si échec
 npx bulles-vault restore --tier daily
 npx bulles-vault prune --dry-run
 
+# Diagnostic (config, clé, S3, DB, ancienneté des sauvegardes)
+npx bulles-vault doctor
+npx bulles-vault doctor --json
+
+# Restauration guidée (palier, date, récapitulatif, confirmation)
+npx bulles-vault restore --interactive
+
 # Aide et version
 npx bulles-vault --version
 npx bulles-vault backup --help             # aide par commande (n'exécute rien)

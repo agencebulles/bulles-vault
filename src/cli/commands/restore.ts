@@ -9,9 +9,9 @@ import { createS3AdapterFromEnv } from '../../adapters/storage/s3.js';
 import { extractTarGz, gzipDecompress, verifyTarGz } from '../../core/archive.js';
 import { loadConfig } from '../../core/config.js';
 import { decryptBuffer } from '../../core/crypto.js';
-import type { BackupTier } from '../../core/rotation.js';
+import type { BackupKind, BackupTier } from '../../core/rotation.js';
 import { getBoolFlag, getStringFlag, parseCommandArgs } from '../args.js';
-import { C, formatBytes } from '../ui.js';
+import { C, formatBytes, selectPrompt } from '../ui.js';
 import { fetchRemoteBackups } from './list.js';
 
 function appendRunbook(entry: string): void {
@@ -30,16 +30,128 @@ export async function runRestore(argv: string[]): Promise<void> {
     throw new Error(`Clé de chiffrement absente : définissez ${config.encryption.keyEnv}`);
   }
 
-  const tier = (getStringFlag(parsed, 'tier') as BackupTier | undefined) ?? 'daily';
-  const dateFilter = getStringFlag(parsed, 'date');
+  let tier = (getStringFlag(parsed, 'tier') as BackupTier | undefined) ?? 'daily';
+  let dateFilter = getStringFlag(parsed, 'date');
   const skipDb = getBoolFlag(parsed, 'skip-db');
   const skipFiles = getBoolFlag(parsed, 'skip-files');
-  const apply = getBoolFlag(parsed, 'apply');
+  let apply = getBoolFlag(parsed, 'apply');
   const confirmHost = getStringFlag(parsed, 'confirm-host');
+  const interactive = getBoolFlag(parsed, 'interactive');
   const baseOutDir = path.resolve(getStringFlag(parsed, 'out-dir') ?? '.restore');
 
   const entries = await fetchRemoteBackups(configPath);
   const s3 = createS3AdapterFromEnv(config.storage);
+
+  if (interactive) {
+    const kinds: BackupKind[] = [];
+    if (!skipDb && config.database.driver !== 'none') kinds.push('database');
+    if (!skipFiles && config.files.enabled) kinds.push('site');
+    if (kinds.length === 0) {
+      throw new Error('Aucune cible à restaurer (--skip-db et --skip-files).');
+    }
+
+    const relevant = entries.filter((e) => kinds.includes(e.ref.kind));
+    if (relevant.length === 0) {
+      throw new Error('Aucune sauvegarde distante trouvée.');
+    }
+
+    const tiers = (['daily', 'weekly', 'monthly'] as BackupTier[]).filter((t) =>
+      relevant.some((e) => e.ref.tier === t)
+    );
+    if (!getStringFlag(parsed, 'tier')) {
+      if (tiers.length > 1) {
+        const chosen = await selectPrompt<BackupTier>(
+          'Palier de sauvegarde à restaurer',
+          tiers.map((t) => ({
+            label: t,
+            hint: `${relevant.filter((e) => e.ref.tier === t).length} archive(s)`,
+            value: t
+          }))
+        );
+        if (!chosen) {
+          console.log(`${C.yellow}Restauration annulée.${C.reset}`);
+          return;
+        }
+        tier = chosen;
+      } else {
+        tier = tiers[0];
+      }
+    }
+    if (!tiers.includes(tier)) {
+      throw new Error(`Aucune sauvegarde pour le palier "${tier}".`);
+    }
+
+    const dates = [...new Set(relevant.filter((e) => e.ref.tier === tier).map((e) => e.ref.date))]
+      .sort()
+      .reverse();
+    if (!dateFilter) {
+      if (dates.length > 1) {
+        const chosenDate = await selectPrompt<string>(
+          'Date de la sauvegarde',
+          dates.map((d) => {
+            const forDate = relevant.filter((e) => e.ref.tier === tier && e.ref.date === d);
+            return {
+              label: d,
+              hint: `${forDate[0]?.ref.stamp ?? d} · ${forDate.length} archive(s)`,
+              value: d
+            };
+          })
+        );
+        if (!chosenDate) {
+          console.log(`${C.yellow}Restauration annulée.${C.reset}`);
+          return;
+        }
+        dateFilter = chosenDate;
+      } else {
+        dateFilter = dates[0];
+      }
+    }
+
+    const selected = relevant.filter(
+      (e) => e.ref.tier === tier && (!dateFilter || e.ref.date === dateFilter)
+    );
+    if (selected.length === 0) {
+      throw new Error(`Aucune archive trouvée (tier=${tier}, date=${dateFilter ?? '—'}).`);
+    }
+
+    console.log(`\n${C.bold}Récapitulatif de restauration [${config.project}]${C.reset}`);
+    console.log(`  Palier : ${tier}`);
+    console.log(`  Date   : ${dateFilter}`);
+    for (const e of selected) {
+      console.log(
+        `  ${e.ref.kind.padEnd(8)} ${e.ref.key} ${C.dim}(${formatBytes(e.size)})${C.reset}`
+      );
+    }
+
+    const confirm = await selectPrompt<boolean>('Confirmer la restauration en mode sûr ?', [
+      {
+        label: 'Oui, restaurer',
+        hint: apply ? 'extraction sûre puis application à la cible' : 'extraction seule dans .restore/',
+        value: true
+      },
+      { label: 'Annuler', value: false }
+    ]);
+    if (!confirm) {
+      console.log(`${C.yellow}Restauration annulée.${C.reset}`);
+      return;
+    }
+
+    if (apply) {
+      const confirmApply = await selectPrompt<boolean>('Appliquer la restauration à la cible (écriture) ?', [
+        {
+          label: 'Oui, appliquer',
+          hint: confirmHost ? `hôte confirmé : ${confirmHost}` : '--confirm-host requis pour une cible distante',
+          value: true
+        },
+        { label: 'Non, mode sûr uniquement', value: false }
+      ]);
+      if (confirmApply === null) {
+        console.log(`${C.yellow}Restauration annulée.${C.reset}`);
+        return;
+      }
+      if (!confirmApply) apply = false;
+    }
+  }
 
   const pickEntry = (kind: 'database' | 'site') =>
     entries.find(

@@ -84,7 +84,8 @@ export const COMMAND_SPECS: Record<string, CommandSpec> = {
       { flag: '--skip-files', description: 'Ne pas restaurer les fichiers' },
       { flag: '--apply', description: 'Applique la restauration à la cible' },
       { flag: '--confirm-host', value: '<hôte>', description: 'Hôte confirmé pour --apply distant' },
-      { flag: '--out-dir', value: '<dossier>', description: 'Dossier d’extraction (défaut .restore)' }
+      { flag: '--out-dir', value: '<dossier>', description: 'Dossier d’extraction (défaut .restore)' },
+      { flag: '--interactive', description: 'Sélection guidée du palier et de la date, puis confirmation' }
     ]
   },
   verify: {
@@ -109,6 +110,14 @@ export const COMMAND_SPECS: Record<string, CommandSpec> = {
     options: [
       { flag: '--config', value: '<chemin>', description: 'Chemin de vault.config.json' },
       { flag: '--dry-run', description: 'Affiche la cible sans supprimer' }
+    ]
+  },
+  doctor: {
+    summary: 'Diagnostique la configuration, la clé, l’accès S3/DB et l’ancienneté des sauvegardes.',
+    usage: 'vault doctor [options]',
+    options: [
+      { flag: '--config', value: '<chemin>', description: 'Chemin de vault.config.json' },
+      { flag: '--json', description: 'Sortie JSON' }
     ]
   }
 };

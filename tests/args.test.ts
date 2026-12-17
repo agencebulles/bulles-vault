@@ -46,4 +46,11 @@ describe('cli/args (parser strict)', () => {
     expect(help).toContain('--dry-run');
     expect(help).toContain('-h, --help');
   });
+
+  it('expose --interactive sur restore et la commande doctor', () => {
+    const restore = parseCommandArgs(['--interactive'], 'restore');
+    expect(getBoolFlag(restore, 'interactive')).toBe(true);
+    expect(COMMAND_SPECS.doctor).toBeDefined();
+    expect(renderCommandHelp('doctor')).toContain('--json');
+  });
 });

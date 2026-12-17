@@ -18,7 +18,8 @@
 - **Mode interactif** (`vault`) : menu navigable aux flèches `↑`/`↓` + `Entrée` :
   - Faire un backup complet (DB + Fichiers) / DB seule / Fichiers seuls
   - Lister les sauvegardes distantes (palier, date, taille)
-  - Restaurer une sauvegarde (1 clic ou sélection)
+  - Restaurer une sauvegarde : sélection guidée du palier et de la date, récapitulatif et confirmation (`vault restore --interactive`)
+  - Diagnostic complet (`vault doctor`) : config, clé AES, variables et accès S3, connexion DB/binaire requis, ancienneté des dernières sauvegardes (alerte > 48 h, échec > 7 j ou absence)
   - Supprimer une sauvegarde (double confirmation `SUPPRIMER`)
   - Tester en simulation locale (`--dry-run` / `--skip-upload`)
 - **Mode CI / script** : `vault backup`, `vault restore`, `vault list`, `vault verify`, `vault prune`, `vault delete`, `vault doctor`.
