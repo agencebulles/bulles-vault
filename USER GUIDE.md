@@ -9,26 +9,29 @@ Complete, exhaustive reference for installing, configuring, operating and troubl
 ## Table of contents
 
 1. [Overview & features](#1-overview--features)
-2. [Requirements](#2-requirements)
-3. [Installation](#3-installation)
-4. [Quick start (5 minutes)](#4-quick-start-5-minutes)
-5. [Configuration reference (`vault.config.json`)](#5-configuration-reference-vaultconfigjson)
-6. [Environment variables](#6-environment-variables)
-7. [CLI reference — global behavior](#7-cli-reference--global-behavior)
-8. [CLI reference — commands](#8-cli-reference--commands)
-9. [Interactive menu](#9-interactive-menu)
-10. [Storage layout & GFS rotation](#10-storage-layout--gfs-rotation)
-11. [Encryption & security model](#11-encryption--security-model)
-12. [Database adapters](#12-database-adapters)
-13. [S3-compatible storage setup](#13-s3-compatible-storage-setup)
-14. [Automation & CI](#14-automation--ci)
-15. [Restore drills & disaster recovery](#15-restore-drills--disaster-recovery)
-16. [Exit codes & JSON outputs](#16-exit-codes--json-outputs)
-17. [Project local directories](#17-project-local-directories)
-18. [Troubleshooting](#18-troubleshooting)
-19. [FAQ](#19-faq)
-20. [Tests & development](#20-tests--development)
-21. [Documentation index](#21-documentation-index)
+2. [Supported providers & compatibility](#2-supported-providers--compatibility)
+3. [Requirements](#3-requirements)
+4. [Installation](#4-installation)
+5. [Quick start (5 minutes)](#5-quick-start-5-minutes)
+6. [Connecting a project (onboarding)](#6-connecting-a-project-onboarding)
+7. [Usage scenarios](#7-usage-scenarios)
+8. [Configuration reference (`vault.config.json`)](#8-configuration-reference-vaultconfigjson)
+9. [Environment variables](#9-environment-variables)
+10. [CLI reference — global behavior](#10-cli-reference--global-behavior)
+11. [CLI reference — commands](#11-cli-reference--commands)
+12. [Interactive menu](#12-interactive-menu)
+13. [Storage layout & GFS rotation](#13-storage-layout--gfs-rotation)
+14. [Encryption & security model](#14-encryption--security-model)
+15. [Database adapters](#15-database-adapters)
+16. [S3-compatible storage setup](#16-s3-compatible-storage-setup)
+17. [Automation & CI](#17-automation--ci)
+18. [Restore drills & disaster recovery](#18-restore-drills--disaster-recovery)
+19. [Exit codes & JSON outputs](#19-exit-codes--json-outputs)
+20. [Project local directories](#20-project-local-directories)
+21. [Troubleshooting](#21-troubleshooting)
+22. [FAQ](#22-faq)
+23. [Tests & development](#23-tests--development)
+24. [Documentation index](#24-documentation-index)
 
 ---
 
@@ -50,7 +53,44 @@ Key capabilities:
 
 ---
 
-## 2. Requirements
+## 2. Supported providers & compatibility
+
+### Databases
+
+| Driver | Status | Requirement | Export / restore mechanism |
+| --- | --- | --- | --- |
+| `turso` | Supported | `@libsql/client` (bundled); remote `libsql://` URL + auth token, or local `file:` path | Read-only logical export into a local SQLite file (schema + 500-row batches + row-count verification); `PRAGMA integrity_check` |
+| `sqlite` | Supported | Local/attached `file:` path or plain path | Hot export with `VACUUM INTO`; `PRAGMA integrity_check`; pre-restore snapshot |
+| `postgres` | Supported | `pg_dump` and `pg_restore` in `PATH` | `pg_dump --format=custom`; `pg_restore --list` verification; `pg_restore --clean --if-exists` restore |
+| `mysql` / `mariadb` | Supported | `mysqldump` and `mysql` in `PATH` | `mysqldump --single-transaction --routines --triggers`; SQL sanity verification; `mysql` client restore |
+| `mongodb` | Planned (v0.4, not usable yet) | `mongodump` / `mongorestore` (not implemented) | Not available: `init` does not offer it; `backup`/`doctor` report it as planned |
+| `none` | Supported | None | Files-only mode |
+
+### Storage providers
+
+`storage.driver` is currently `"s3"` only. Accepted providers are any S3-compatible object storage:
+
+| Provider | Status | Notes |
+| --- | --- | --- |
+| Cloudflare R2 | Supported | `S3_ENDPOINT=https://<account-id>.r2.cloudflarestorage.com`, `region: "auto"`, zero egress on R2 |
+| AWS S3 | Supported | Set `S3_ENDPOINT` to the regional S3 endpoint and `storage.region` to the bucket region |
+| Backblaze B2 | Supported (S3-compatible API) | Use the B2 S3 endpoint, region, key ID and application key |
+| Scaleway Object Storage | Supported (S3-compatible API) | Use the Scaleway S3 endpoint/region and API keys |
+| MinIO (local/self-hosted) | Supported | Path-style enabled automatically for local endpoints; `docker-compose.dev.yml` provided |
+| Any other S3-compatible service | Supported | Set `S3_FORCE_PATH_STYLE=true` if the provider requires path-style addressing |
+
+Not supported as a storage driver today: SFTP/FTP, Google Drive, Azure Blob native, local disk as remote storage (the CLI only writes temporary local archives). Legacy `R2_BACKUP_*` environment variables remain accepted as fallbacks.
+
+### Other compatibility notes
+
+- **Runtime**: Node.js 20+ on Linux and macOS; `tar` (with gzip) is required for file archives; Windows is not supported for file archiving (database-only usage may work where the external DB tools exist).
+- **Automation**: GitHub Actions (workflow generator included), cron, systemd timers or any CI runner with Node 20+.
+- **Encryption**: built-in AES-256-GCM (`ABK1`); no external KMS integration yet.
+- **Notifications**: not included yet (webhooks planned for v0.4).
+
+---
+
+## 3. Requirements
 
 - **Node.js 20+** (CLI bundled as ESM; `npx bulles-vault` or local install).
 - **S3-compatible bucket** with read/write/delete/list permissions (and copy permission for server-side copies).
@@ -64,7 +104,7 @@ Key capabilities:
 
 ---
 
-## 3. Installation
+## 4. Installation
 
 ### Run without installing
 
@@ -103,7 +143,7 @@ vault --lang en doctor          # force English (default)
 
 ---
 
-## 4. Quick start (5 minutes)
+## 5. Quick start (5 minutes)
 
 1. **Initialise the project** at the repository root:
    ```bash
@@ -152,7 +192,309 @@ vault --lang en doctor          # force English (default)
 
 ---
 
-## 5. Configuration reference (`vault.config.json`)
+## 6. Connecting a project (onboarding)
+
+Follow these steps for any existing project (repository root). The same procedure works for a new project.
+
+### 6.1 Prerequisites check
+
+```bash
+node --version          # must be >= 20
+tar --version           # required for files backup/restore
+pg_dump --version       # only for postgres
+mysqldump --version     # only for mysql/mariadb
+```
+
+### 6.2 Step 1 — create `vault.config.json`
+
+Interactive wizard:
+
+```bash
+npx bulles-vault init
+```
+
+Non-interactive (CI/bootstrap):
+
+```bash
+npx bulles-vault init --yes --project my-project --driver postgres --github-actions
+```
+
+Or write `vault.config.json` manually at the repository root (see section 8 for every field). The file contains **no secret** — only names of environment variables — and should be committed to Git.
+
+### 6.3 Step 2 — configure database environment
+
+Pick the matching driver and export variables (or put them in `.env` / `.env.prod`, both loaded automatically):
+
+| Driver | Variables |
+| --- | --- |
+| `turso` (remote) | `TURSO_DATABASE_URL=libsql://<db>.turso.io`, `TURSO_AUTH_TOKEN=<token>` (`database.tokenEnv` defaults to `TURSO_AUTH_TOKEN`) |
+| `turso` (local file) | `TURSO_DATABASE_URL=file:/absolute/path/app.db` (no token needed) |
+| `sqlite` | `DATABASE_URL=file:/absolute/path/app.db` (or plain path in `urlEnv`) |
+| `postgres` | `DATABASE_URL=postgres://user:password@host:5432/database` |
+| `mysql` / `mariadb` | `DATABASE_URL=mysql://user:password@host:3306/database` |
+| `none` | No variable; set `"database": { "driver": "none" }` and `"files": { "enabled": true }` |
+
+Effective URLs can be checked with `vault doctor` (Turso runs `SELECT 1`; Postgres/MySQL verify the client binary and URL format).
+
+### 6.4 Step 3 — configure storage credentials
+
+1. Create a private bucket dedicated to backups.
+2. Create an access key/token with permission on that bucket only: put/get/list/delete/copy objects.
+3. Export the four variables:
+
+```bash
+export S3_ENDPOINT="https://<account-id>.r2.cloudflarestorage.com"   # or AWS/B2/Scaleway/MinIO URI
+export S3_BUCKET="my-project-backups"
+export S3_ACCESS_KEY_ID="..."
+export S3_SECRET_ACCESS_KEY="..."
+```
+
+Optional: `S3_FORCE_PATH_STYLE=true` for path-style-only providers; local hosts (`localhost`, `127.0.0.1`, `host.docker.internal`, `*.localhost`) enable it automatically. If you prefer different env variable names, change `storage.*Env` in `vault.config.json`.
+
+### 6.5 Step 4 — create and store the encryption key
+
+```bash
+export VAULT_ENCRYPTION_KEY="$(openssl rand -hex 32)"
+```
+
+- Or use the key printed by `vault init`.
+- Store it in your password manager and in CI secrets (`VAULT_ENCRYPTION_KEY`).
+- Never commit it; `vault.config.json` only names the variable (`encryption.keyEnv`).
+- Without this key, backups cannot be created (except `--skip-upload` simulation) and archives cannot be decrypted.
+
+### 6.6 Step 5 — protect the repository
+
+Make sure `.gitignore` contains local artefacts and secrets (the project `vault.config.json` stays tracked):
+
+```gitignore
+.backups/
+.restore/
+.env
+.env.*
+!.env.example
+```
+
+### 6.7 Step 6 — validate before automating
+
+```bash
+vault doctor                      # checks config, key, S3 access, DB, backup freshness
+vault backup --dry-run            # shows targets, GFS keys, expected rotation
+vault backup --skip-upload        # optional: local encrypted archive only, no cloud call
+vault backup --ci                 # real first backup
+vault list                        # inventory
+vault verify --tier daily         # download + decrypt + integrity check
+vault restore --tier daily --out-dir /tmp/vault-drill   # restore drill (safe mode)
+```
+
+Expected result: `doctor` has no `[FAIL]`, `backup` prints uploaded keys, `verify` exits 0, and `/tmp/vault-drill/<timestamp>/` contains the extracted DB and/or `site/` directory. Delete the drill folder when done.
+
+### 6.8 Step 7 — automate backups
+
+- **GitHub Actions**: `vault init --github-actions` creates `.github/workflows/vault-backup.yml` (daily 03:00 UTC + manual). Add repository secrets: `S3_ENDPOINT`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `VAULT_ENCRYPTION_KEY`, `DATABASE_URL` (plus `TURSO_AUTH_TOKEN` for Turso).
+- **Cron** on a server:
+  ```cron
+  0 3 * * * cd /srv/my-app && vault backup --ci >> /var/log/vault-backup.log 2>&1
+  ```
+- **Separate verification schedule** (recommended weekly): `vault verify --tier daily`; exit code `3` should trigger an alert.
+- **Freshness monitoring**: `vault doctor --json` exposes `ok` and per-check `status`/`details` for dashboards.
+
+### 6.9 Step 8 — complete the integration checklist
+
+- [ ] `vault.config.json` committed at repository root.
+- [ ] Database env variables defined locally and in CI.
+- [ ] S3/R2 bucket + least-privilege credentials configured.
+- [ ] `VAULT_ENCRYPTION_KEY` stored in secret manager and CI secrets.
+- [ ] `.gitignore` covers `.backups/`, `.restore/`, `.env*`.
+- [ ] `vault doctor` returns no failure.
+- [ ] First backup uploaded and listed (`vault list`).
+- [ ] `vault verify --tier daily` passes.
+- [ ] Safe restore drill performed and inspected.
+- [ ] Automation (cron/GitHub Actions) active, with failure alerting on `verify`/`backup` exit codes.
+- [ ] Team knows the emergency restore procedure (`docs/RUNBOOK.md`).
+
+### 6.10 Multiple projects and environments
+
+- Every project needs a **unique `project`** value; object keys are namespaced `<prefix><project>/...` so several projects can share one bucket safely.
+- For staging vs production, prefer separate configs and/or separate project names (e.g. `my-saas-staging`, `my-saas-prod`), selected with `--config vault.prod.config.json`; `vault` loads `.env.prod` before `.env` from the current directory.
+- `vault list`, `verify`, `restore`, `prune`, `delete` and `doctor` only operate on the configured `project` namespace.
+- Changing `project` later leaves existing archives under the old namespace; migrate them intentionally or use `list`/`restore` with the old config.
+
+### 6.11 Adding or changing a database later
+
+- Edit `vault.config.json` (`database.driver`, `urlEnv`/`tokenEnv`) then run `vault doctor` and `vault backup --dry-run`.
+- When switching database drivers, archive extensions change (`sqlite`, `dump`, `sql`); GFS rotation ignores keys whose kind/extension do not match, so old archives remain listable and restorable with the old config if needed.
+
+---
+
+## 7. Usage scenarios
+
+End-to-end examples for common setups. Adapt project names, bucket names and credentials.
+
+### Scenario A — Solo SaaS on Turso + Cloudflare R2 (daily cloud backup)
+
+**Goal**: daily encrypted backup of a Turso database and project files, verified weekly.
+
+```bash
+# One-time setup at repository root
+npx bulles-vault init --project my-saas --driver turso --github-actions
+export S3_ENDPOINT="https://<account-id>.r2.cloudflarestorage.com"
+export S3_BUCKET="my-saas-backups"
+export S3_ACCESS_KEY_ID="..." S3_SECRET_ACCESS_KEY="..."
+export TURSO_DATABASE_URL="libsql://my-saas-xxx.turso.io"
+export TURSO_AUTH_TOKEN="..."
+export VAULT_ENCRYPTION_KEY="<64-hex>"
+
+# Validate
+npx bulles-vault doctor
+npx bulles-vault backup --dry-run
+
+# First backup + verification
+npx bulles-vault backup --ci
+npx bulles-vault list --json
+npx bulles-vault verify --tier daily
+```
+
+- **Daily**: GitHub Actions workflow from `init --github-actions` (cron 03:00 UTC) runs `npx -y bulles-vault backup --ci` with the repository secrets.
+- **Weekly check**: run `vault verify --tier daily`; exit `3` alerts.
+- **Restore drill**: `vault restore --tier weekly --out-dir /tmp/drill` → inspect `.restore`-style output under `/tmp/drill/<timestamp>/`, verify DB integrity line in log.
+- **Real recovery**: `vault restore --tier daily --apply --confirm-host <your-turso-host>` requires `TURSO_AUTH_TOKEN` and the exact host in `--confirm-host`; safe extraction plus DB restore are logged in `.restore/audit.jsonl`.
+
+### Scenario B — Self-hosted PostgreSQL + AWS S3 (nightly + pre-deploy snapshot)
+
+**Goal**: nightly encrypted PostgreSQL dumps with scalable retention and a pre-deployment checkpoint.
+
+```bash
+npx bulles-vault init --yes --project shop-api --driver postgres
+# vault.config.json: database.urlEnv = DATABASE_URL, files.enabled = true
+
+export DATABASE_URL="postgres://shop:secret@db.internal:5432/shop"
+export S3_ENDPOINT="https://s3.eu-west-3.amazonaws.com"
+export S3_BUCKET="shop-api-backups"
+export S3_ACCESS_KEY_ID="..." S3_SECRET_ACCESS_KEY="..."
+export VAULT_ENCRYPTION_KEY="<64-hex>"
+```
+
+- **Nightly cron**: `0 3 * * * cd /srv/shop-api && vault backup --ci --db-only >> /var/log/vault.log 2>&1` — only the database, fast dumps via `pg_dump --format=custom`.
+- **Before each deployment**: `vault backup --ci --db-only` (daily slot timestamps are minute-based; avoid two runs in the same minute if you rely on distinct stamps) or run full backup manually through the interactive menu.
+- **Restore to staging**: `vault restore --tier daily --apply --confirm-host staging-db.example.com:5432` (safe extraction happens first; `pg_restore --clean --if-exists` overwrites staging).
+- **Production emergency**: run safe restore without `--apply`, inspect file under `.restore/<timestamp>/db-<stamp>.dump`, validate with `pg_restore --list`, then apply with `--confirm-host prod-db.example.com:5432` after approval.
+
+### Scenario C — MySQL/MariaDB + files (full site backup & recovery)
+
+**Goal**: back up both a MySQL database (e.g. CMS, WordPress, Laravel) and site files, then recover on a new server.
+
+```bash
+npx bulles-vault init --project site-web --driver mysql
+export DATABASE_URL="mysql://siteuser:pass@127.0.0.1:3306/site"
+export S3_ENDPOINT="https://s3.fr-par.scw.cloud"   # Scaleway example
+export S3_BUCKET="site-web-backups"
+export S3_ACCESS_KEY_ID="..." S3_SECRET_ACCESS_KEY="..."
+export VAULT_ENCRYPTION_KEY="<64-hex>"
+
+npx bulles-vault doctor
+npx bulles-vault backup --ci
+npx bulles-vault verify --tier daily
+```
+
+- **Disaster recovery**: `vault restore --tier daily --out-dir /restore` → `.restore/<stamp>/db-<stamp>.sql` (verified SQL) and `.restore/<stamp>/site/` (extracted files). Inspect, then move `site/` into the web root and either import the SQL manually or run `vault restore --tier daily --apply --confirm-host 127.0.0.1:3306` to load it with the configured `mysql` client.
+- **Excluding cache/upload folders**: add patterns to `files.exclude` (e.g. `var/cache`, `wp-content/cache`) while keeping the config committed.
+
+### Scenario D — Local end-to-end rehearsal with MinIO (no cloud account)
+
+**Goal**: test the full pipeline offline (upload, GFS, verify, restore, delete) before touching a real bucket.
+
+```bash
+docker compose -f docker-compose.dev.yml up -d
+export S3_ENDPOINT="http://127.0.0.1:9000"
+export S3_BUCKET="vault-test"
+export S3_ACCESS_KEY_ID="minioadmin"
+export S3_SECRET_ACCESS_KEY="minioadmin"
+export VAULT_ENCRYPTION_KEY="$(openssl rand -hex 32)"
+export DATABASE_URL="file:$PWD/local.sqlite"   # or none/files-only
+
+npx bulles-vault init --yes --project local-demo --driver sqlite
+npx bulles-vault doctor
+npx bulles-vault backup --ci
+npx bulles-vault verify --tier daily
+npx bulles-vault restore --tier daily
+npx bulles-vault list
+npx bulles-vault delete          # interactive: pick archive, type DELETE
+docker compose -f docker-compose.dev.yml down
+```
+
+- MinIO console: http://127.0.0.1:9001 (`minioadmin` / `minioadmin`).
+- Path-style addressing is enabled automatically for localhost endpoints.
+- For unit/integration tests: `VAULT_IT_S3_ENDPOINT=http://127.0.0.1:9000 npm run test:minio`.
+
+### Scenario E — Static website (files only, no database)
+
+```bash
+npx bulles-vault init --yes --project my-site --driver none
+# ensure "files": { "enabled": true, "include": ["."], "exclude": [...DEFAULT_EXCLUDES] }
+npx bulles-vault backup --ci --files-only
+```
+
+- Only `site` archives are created under `<prefix><project>/site/...`.
+- Restore extracts the site into `.restore/<timestamp>/site/`; copy to Nginx/Caddy web root after inspection.
+- `vault verify --tier daily` validates `tar -tzf` structure and rejects unsafe paths.
+
+### Scenario F — Incident response when production data is corrupted
+
+**Goal**: recover the latest usable database state with minimal risk.
+
+```bash
+# 1. Inventory and verify latest archives (read-only operations)
+npx bulles-vault list --kind database
+npx bulles-vault verify --tier daily
+
+# 2. Safe restore and inspection (no production write)
+npx bulles-vault restore --tier daily --out-dir /var/restores/incident-2026-12-17
+ls -la /var/restores/incident-2026-12-17/<timestamp>/
+cat /var/restores/incident-2026-12-17/audit.jsonl
+
+# 3. If the latest daily is bad, choose an older date/tier
+npx bulles-vault restore --tier weekly --date 20261213 --out-dir /var/restores/incident-2026-12-17
+
+# 4. Apply to production only after validation and approval
+npx bulles-vault restore --tier daily --apply --confirm-host prod-db.example.com:5432
+```
+
+- Every successful restore appends a JSONL record (`restoreDir`, `entries`, `apply`), keeping evidence for the post-mortem.
+- If `verify` fails with exit `3`, try another tier/date, check the encryption key, and inspect S3 object metadata/size.
+- After recovery, run a fresh `vault backup --ci` and confirm `vault doctor` shows a fresh backup.
+
+### Scenario G — CI verification gate
+
+**Goal**: detect broken configuration or corrupted archives in a pipeline.
+
+```yaml
+# excerpt of a custom CI job (after secrets are configured)
+- run: npx bulles-vault doctor --json > doctor.json
+- run: npx bulles-vault backup --dry-run
+- run: npx bulles-vault verify --tier daily   # fails pipeline with exit 3
+```
+
+- `backup --dry-run` validates config, targets and (if S3 env is set) shows expected rotation without side effects.
+- `verify` exit codes: `0` valid, `3` integrity/decryption/archive failure, `1` runtime error, `2` bad invocation.
+- Parse `doctor --json` (`checks[].status`) for dashboards or alerts.
+
+### Scenario H — Several projects sharing one bucket
+
+```text
+backups/
+├── my-saas/        (project: my-saas)
+├── shop-api/       (project: shop-api)
+└── my-site/        (project: my-site)
+```
+
+- Run each project with its own `vault.config.json` (root of each repository) and its own `project` value; keys never collide.
+- `list`, `verify`, `restore`, `prune`, `delete`, `doctor` only read keys under `<prefix><project>/`.
+- Use a dedicated prefix per environment if you prefer physical separation (`"prefix": "prod/"`, `"prefix": "staging/"`) in separate configs selected with `--config`.
+- Bucket policy: scope tokens to the bucket (and optionally the prefix) and grant only object read/write/list/delete permissions.
+
+---
+
+## 8. Configuration reference (`vault.config.json`)
 
 `vault init` generates this file at the project root; it is read from the current working directory (or the path passed with `--config <path>`).
 
@@ -212,7 +554,7 @@ Validation is strict (Zod): unknown project name formats or invalid values fail 
 
 ---
 
-## 6. Environment variables
+## 9. Environment variables
 
 | Variable | Required | Description |
 | --- | --- | --- |
@@ -233,7 +575,7 @@ Validation is strict (Zod): unknown project name formats or invalid values fail 
 
 ---
 
-## 7. CLI reference — global behavior
+## 10. CLI reference — global behavior
 
 ### Syntax
 
@@ -271,11 +613,11 @@ vault help <command>
 
 ---
 
-## 8. CLI reference — commands
+## 11. CLI reference — commands
 
 ### `vault` (no command)
 
-Launches the interactive menu (see section 9).
+Launches the interactive menu (see section 12).
 
 ### `vault init`
 
@@ -460,7 +802,7 @@ Statuses: `[OK]`, `[WARN]`, `[FAIL]`. Exit code `0` when no check fails (warning
 
 ---
 
-## 9. Interactive menu
+## 12. Interactive menu
 
 Run `vault` without arguments. Controls: `↑`/`↓` (or `k`/`j`), `Enter` to select, `q` or `Esc` or `Ctrl-C` to go back/quit. On non-TTY stdin, a numbered prompt is used (`q` to quit).
 
@@ -485,7 +827,7 @@ After an action completes or errors, the menu redraws; errors are displayed with
 
 ---
 
-## 10. Storage layout & GFS rotation
+## 13. Storage layout & GFS rotation
 
 Object keys:
 
@@ -512,7 +854,7 @@ Bucket lifecycle example: `infra/r2-lifecycle.json`.
 
 ---
 
-## 11. Encryption & security model
+## 14. Encryption & security model
 
 - **Algorithm**: AES-256-GCM with a random 12-byte IV per archive and a 16-byte authentication tag.
 - **Format (`ABK1`)**: `MAGIC "ABK1" (4 bytes) | IV (12) | AuthTag (16) | Ciphertext`.
@@ -532,7 +874,7 @@ Bucket lifecycle example: `infra/r2-lifecycle.json`.
 
 ---
 
-## 12. Database adapters
+## 15. Database adapters
 
 | Driver | `exportDump` | `verifyDump` | `restoreDump` | Extension |
 | --- | --- | --- | --- | --- |
@@ -550,7 +892,7 @@ Notes:
 
 ---
 
-## 13. S3-compatible storage setup
+## 16. S3-compatible storage setup
 
 Minimum bucket permissions: `PutObject`, `GetObject`, `ListBucket`/`ListObjectsV2`, `DeleteObject`, `CopyObject` (same bucket).
 
@@ -587,7 +929,7 @@ Local endpoints automatically enable path-style addressing. Use `S3_FORCE_PATH_S
 
 ---
 
-## 14. Automation & CI
+## 17. Automation & CI
 
 ### Generated GitHub Actions workflow (`vault init --github-actions`)
 
@@ -624,7 +966,7 @@ vault restore --tier daily --out-dir /tmp/vault-drill
 
 ---
 
-## 15. Restore drills & disaster recovery
+## 18. Restore drills & disaster recovery
 
 Recommended routine:
 
@@ -640,16 +982,16 @@ Offline recovery: the CLI only needs network access to the S3 bucket and databas
 
 ---
 
-## 16. Exit codes & JSON outputs
+## 19. Exit codes & JSON outputs
 
-- Exit codes: see section 7.
+- Exit codes: see section 10.
 - `vault list --json`: array of `{ key, kind, tier, stamp, size, lastModified }`.
 - `vault doctor --json`: `{ ok, checks: [{ id, status: "ok"|"warn"|"fail", details }] }`.
 - Audit log: JSON Lines, one object per restore with `timestamp`, `project`, `tier`, `date`, `apply`, `restoreDir`, `entries`.
 
 ---
 
-## 17. Project local directories
+## 20. Project local directories
 
 | Path | Purpose |
 | --- | --- |
@@ -662,29 +1004,113 @@ Both `.backups` and `.restore` are excluded from file backups by default.
 
 ---
 
-## 18. Troubleshooting
+## 21. Troubleshooting
 
-| Symptom | Cause / fix |
-| --- | --- |
-| `Configuration not found: ...` | No `vault.config.json` in cwd; run `vault init` or pass `--config <path>`. |
-| `Invalid configuration (...)` | Zod validation failed (project not kebab-case, invalid driver/retention); fix the listed fields. |
-| `Encryption key missing: set VAULT_ENCRYPTION_KEY` | Export the 64-hex key or set the env var named by `encryption.keyEnv`. |
-| `Invalid encryption key: 64 hexadecimal characters required` | Regenerate with `openssl rand -hex 32`. |
-| `Missing S3/R2 variables: ...` | Export all of `S3_ENDPOINT`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` (or legacy `R2_BACKUP_*`). |
-| `Unknown option for "backup": --tierr` (exit 2) | Typo; run `vault backup --help`. |
-| `verify` exits 3 | Wrong key, corrupted archive, failed integrity check, or no archive for the requested tier. Check `vault list --tier` equivalent via `--kind`/`list`. |
-| `Host confirmation required to restore to <host>` | Add `--confirm-host <host>` matching the URL host (including port if specified). |
-| `Binary pg_dump not found` / `mysqldump` | Install PostgreSQL/MySQL client tools in `PATH` (also reported by `vault doctor`). |
-| `tar` fails in backup/restore | File features require a Unix-like `tar`; avoid unsupported characters in include patterns. |
-| `Archive refused — path traversal...` | The `tar.gz` archive contains unsafe paths/links; do not extract, investigate the source. |
-| `No remote database backup found (tier=...)` | Selected tier/date has no archive; check `vault list --kind database` and choose `--tier`/`--date`. |
-| S3 requests fail on MinIO | Ensure `http://` endpoint and path-style (auto for localhost; else `S3_FORCE_PATH_STYLE=true`). |
-| Output still English with `VAULT_LANG=fr` | `--lang en` passed or env not exported; check precedence `--lang` > `VAULT_LANG` > `en`. |
-| `doctor` warns `overdue` | Latest backup older than 48 h; check cron/CI. `FAIL` after 7 days or missing archive. |
+### Quick diagnostic commands
 
----
+```bash
+vault --version
+vault doctor                    # health checks + freshness
+vault doctor --json             # machine-readable diagnostics
+vault backup --dry-run          # validate config/targets without side effects
+vault list --json               # remote inventory
+vault <command> --help          # exact flags and defaults
+```
 
-## 19. FAQ
+### Configuration & CLI errors
+
+| Symptom / message | Cause | Fix |
+| --- | --- | --- |
+| `Configuration not found: /path/vault.config.json. Run "vault init" to initialize it.` | No config in current directory (or wrong `--config` path). | Run `vault init` at project root or pass `--config <path>`. |
+| `Invalid configuration (/path):` followed by field list | Zod validation failed (project not kebab-case, invalid driver/retention value). | Fix the listed fields; project must match `^[a-z0-9]+(?:-[a-z0-9]+)*$`. |
+| `Unknown command: xyz` (exit 2) | Unknown subcommand. | Use `vault --help`; commands: `init`, `backup`, `list`, `restore`, `verify`, `prune`, `delete`, `doctor`. |
+| `Unknown option for "backup": --tierr` (exit 2) | Typo or option not supported by that command. | Run `vault backup --help`. |
+| `Missing value for --tier` / `Invalid value for --tier: "hourly"` (exit 2) | Flag requires a value (`daily\|weekly\|monthly`). | `--tier daily` or `--tier=weekly`. |
+| `Unexpected argument: foo` (exit 2) | Positional arguments are not accepted. | Use documented flags; see command help. |
+| `Options incompatibles` / `Incompatible options: --db-only and --files-only` | Conflicting `backup` flags. | Pick one target selector (`--db-only` or `--files-only`); likewise `--dry-run` + `--skip-upload` are exclusive. |
+| `Invalid language "de"` (exit 2) | `--lang` accepts only `en` or `fr`. | Use `--lang fr` / `--lang en` or `VAULT_LANG`. |
+| `doctor` prints `[FAIL] config` | Config missing/invalid. | Same as configuration errors above. |
+
+### Credentials & encryption errors
+
+| Symptom / message | Cause | Fix |
+| --- | --- | --- |
+| `Encryption key missing: set VAULT_ENCRYPTION_KEY` (or missing `encryption.keyEnv` name) | Key env var not exported. | Export the 64-hex key, or rename `encryption.keyEnv`. Fallback `BACKUP_ENCRYPTION_KEY` also accepted. |
+| `Invalid encryption key: 64 hexadecimal characters required (32 bytes, e.g. openssl rand -hex 32)` | Wrong length/characters (quotes, newline, non-hex). | Generate with `openssl rand -hex 32`; store without surrounding spaces. |
+| `Archive refused — ...` during restore/verify or `Unrecognized or corrupted archive (missing ABK1 header)` | Wrong key, truncated/corrupted download, or non-Bulles-Vault object at that key. | Confirm the right key; retry download; check `vault list` size; test another tier/date. |
+| `doctor` shows `[FAIL] encryption` | Missing/invalid key format. | Export a valid key; check `.env` loading from the current directory. |
+| Backup succeeds but restore fails to decrypt | Key rotated or archives from another environment. | Use the original key for old archives; keep old keys until old archives are purged. |
+| `VAULT_GZIP_LEVEL invalide` / `Invalid VAULT_GZIP_LEVEL: "0"` | Value outside 1-9 or not an integer. | Set 1-9 or unset (default 6). |
+
+### Storage (S3 / R2 / MinIO) errors
+
+| Symptom / message | Cause | Fix |
+| --- | --- | --- |
+| `Missing S3/R2 variables: S3_ENDPOINT, S3_BUCKET, ...` | One or more S3 env vars absent (or renamed in `storage.*Env`). | Export all four vars (or set matching names in config). Legacy `R2_BACKUP_*` accepted as fallback. |
+| `S3 storage unreachable: ...` (doctor) | Wrong endpoint, invalid credentials, network/proxy, bucket missing. | Verify endpoint URL (`https://` for R2), bucket name, token scopes (`PutObject`, `GetObject`, `ListObjects`, `DeleteObject`, `CopyObject`). |
+| MinIO fails with host/connect errors | Virtual-host addressing used instead of path-style. | Use `http://127.0.0.1:9000` (auto path-style for localhost) or set `S3_FORCE_PATH_STYLE=true`. |
+| R2/AWS asks for region error | `storage.region` mismatch (`auto` only for R2). | Set the bucket region for AWS/B2/Scaleway; keep `auto` for R2. |
+| `LIST`/upload works but `CopyObject` (weekly/monthly) fails | Credentials lack copy permission or cross-bucket copy not allowed. | Grant `CopyObject` on the bucket; keep same bucket/source and destination. |
+| Backup uploaded but `list` shows nothing | Wrong project name, prefix, or bucket; entries only match exact key pattern `<prefix><project>/<kind>/<tier>/...`. | Check `project`, `storage.prefix`, `S3_BUCKET`; avoid modifying object keys manually. |
+| Expired/invalid token errors mid-backup | Temporary cloud credentials expired. | Refresh credentials/token; retry. |
+
+### Database export & restore errors
+
+| Symptom / message | Cause | Fix |
+| --- | --- | --- |
+| `Environment variable DATABASE_URL is missing for driver "postgres"` | Driver configured but URL env missing. | Export the env var named by `database.urlEnv` (or set `driver: "none"`). |
+| `Binary pg_dump not found or not executable` / `mysqldump` | Client tools not installed or not in `PATH`. | Install PostgreSQL/MySQL client tools; verify with `pg_dump --version`. |
+| `Jeton Turso absent pour ...` / `Turso token missing (...)`) | Remote Turso requires auth token. | Export `TURSO_AUTH_TOKEN` or the env named by `database.tokenEnv`. |
+| `SQLite source database not found: /path` | Wrong `file:` path or relative path resolved from wrong cwd. | Use absolute path (`file:/abs/path/app.db`) or run from correct directory. |
+| `Divergence de volume sur ...` / `Row count mismatch` | Source changed during Turso export or local write failed. | Retry during low activity; check disk space; ensure source is healthy. |
+| `PRAGMA integrity_check failed` | Dump file corrupted or source DB corrupted. | Re-run backup; check source DB; test another archive/tier. |
+| `No DB backup found (tier=daily, date=...)` | No archive for selected tier/date/kind. | Run `vault list --kind database`; choose existing `--tier` / `--date`. |
+| `No files backup found (tier=...)` | Files disabled or no archive for tier/date. | Check `files.enabled`; run `vault list --kind site`. |
+| `DB integrity check failed: ...` on restore | Downloaded/decrypted DB failed verification. | Do not apply; investigate archive/key; try older date/tier. |
+| `Host confirmation required to restore to host (--confirm-host host)` | `--apply` to remote target without/invalid confirmation. | Pass `--confirm-host` exactly as `new URL(targetUrl).host`, including port if present. |
+| `--confirm-host` rejected although host looks right | Port omitted or extra credentials in comparison. | Use hostname + port from the URL (`db.example.com:5432`), not username/password. |
+| `Environment variable DATABASE_URL is missing for --apply` | Target URL env absent for restore apply. | Export target URL env before applying. |
+| Restore apply fails on PostgreSQL | Existing dependencies/objects, permissions, or connection issue. | Check `pg_restore` stderr by testing manually; ensure role can drop/create; keep `--confirm-host` correct. |
+| SQLite apply leaves app errors | Stale `-wal`/`-shm` handled by CLI; app may hold file open. | Stop application before applying; CLI removes stale WAL/SHM after copy and creates `.pre-restore-<timestamp>` snapshot. |
+| `doctor` says `{binary} available, URL is valid` but real connection fails | Doctor checks binary and URL format, not live Postgres/MySQL connectivity. | Verify credentials/network with `psql`/`mysql`; test `vault backup --skip-upload`. |
+| `mongodb` driver message | Adapter planned for v0.4, not implemented yet. | Use `none`/files or wait for v0.4; see roadmap. |
+
+### Archive & files errors
+
+| Symptom / message | Cause | Fix |
+| --- | --- | --- |
+| `Archive refused — path traversal not allowed (..)` / `absolute path not allowed` / `Windows separator not allowed` | `tar.gz` contains unsafe entries. | Do not extract; inspect source archive; re-create from trusted source. |
+| `Archive refused — link pointing outside the archive not allowed` / `absolute or outgoing link not allowed` | Symlink/hardlink escaping extraction directory. | Remove such links from the source tree; re-run backup. |
+| `tar` command fails during backup | Missing `tar`, unsupported pattern, Windows environment, permission errors. | Ensure Unix `tar` with gzip; run on Linux/macOS; check `files.include` paths and permissions. |
+| Extracted `site/` missing files | Files excluded by `files.exclude` defaults (`.git`, `node_modules`, `.env*`, `*.db`, `dist`, `build`, `.backups`, `.restore`, etc.). | Adjust `files.exclude` in config (keep real secrets excluded). |
+| Backup or restore hangs/slows on huge trees | `tar` walks all included paths; temp disk space needed in `--out-dir`/`.restore`. | Narrow `files.include` or exclusions; ensure free space; use `--db-only` if files aren't needed. |
+| `.restore`/`.backups` growing locally | Local temp archives/outputs accumulate. | Remove old `.restore/<timestamp>` folders and `.backups` archives; they are gitignored. |
+
+### Verification (`vault verify`) errors
+
+| Symptom / exit code | Cause | Fix |
+| --- | --- | --- |
+| Exit `3` — `No archive found for tier "daily"` | No archive for that tier yet (e.g. only weekly/monthly exists or wrong tier). | Check `vault list`; use an existing `--tier`. |
+| Exit `3` — `DB verification failed (...)` | Decryption failed (wrong key/tampered) or DB integrity check failed. | Verify key; test another archive/tier; inspect bucket object integrity. |
+| Exit `3` — `Files verification failed (...)` | Decryption/tar validation/path safety failure. | Check key; verify archive was created by this tool; try another date. |
+| Exit `1` — missing key/config | Precondition error before verification. | Fix env/config then rerun. |
+| `verify` always checks only the latest archive of a tier | By design in v0.3.0 (no `--all` yet). | Use `--tier` variants; `verify --all` planned in v0.4. |
+
+### Automation / CI / language / display
+
+| Symptom | Cause | Fix |
+| --- | --- | --- |
+| GitHub Actions job fails on missing secrets | Secrets not set in repository settings. | Add `S3_ENDPOINT`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `VAULT_ENCRYPTION_KEY`, `DATABASE_URL` (+ `TURSO_AUTH_TOKEN` for Turso). |
+| Cron job can't find config/env | Cron cwd is home, `.env` not loaded. | `cd /project && ...` in crontab and export env vars explicitly. |
+| `backup` warns `No active target` | `database.driver=none` and `files.enabled=false`. | Enable files or set a DB driver. |
+| Pipeline gets exit `2` | CLI invocation error (unknown flag/command/value). | Validate command with `--help`; treat `2` as config error in pipeline. |
+| Output still English with `VAULT_LANG=fr` | `--lang en` provided or env not exported to process. | Precedence: `--lang` > `VAULT_LANG` > `en`. |
+| No ANSI colors in terminal | Output not a TTY, `NO_COLOR` set, or `--ci`/`--no-color`. | Expected for piping/logs; unset `NO_COLOR` for interactive display. |
+| `--ci` still prints progress text | `--ci` disables color/prompts, not log verbosity. | Redirect output or parse stdout; no `--quiet` flag in v0.3.0. |
+| MinIO integration test skipped | `VAULT_IT_S3_ENDPOINT` not set. | Export `VAULT_IT_S3_ENDPOINT=http://127.0.0.1:9000` and start MinIO container. |
+| Local MinIO container exits right after start | Volume permission issue with non-root image user. | Use provided `docker-compose.dev.yml` (sets `user: "0:0"`); check `docker logs bulles-vault-minio`. |
+
+## 22. FAQ
 
 **Does Bulles Vault need the application server to be online?**
 No. It talks directly to the S3-compatible bucket and (for `--apply`) to the database.
@@ -718,7 +1144,7 @@ English (default) and French (`--lang fr` or `VAULT_LANG=fr`), for CLI messages,
 
 ---
 
-## 20. Tests & development
+## 23. Tests & development
 
 ```bash
 npm ci
@@ -741,7 +1167,7 @@ CI: `.github/workflows/ci.yml` runs lint/typecheck/tests/build on Ubuntu Node 20
 
 ---
 
-## 21. Documentation index
+## 24. Documentation index
 
 - [README.md](README.md) — quick overview
 - [docs/CADRAGE.md](docs/CADRAGE.md) — scoping & problem statement
