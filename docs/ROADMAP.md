@@ -9,22 +9,21 @@
 - [x] **Arbitrage stack finale** : **TypeScript (`tsup` / `npm`)** — binaire CLI `npx bulles-vault` (décision du 16/12/2026)
 
 ## Phase 3 — Noyau & Adaptateurs (MVP v0.2.0)
-- [ ] Extraire le cœur générique depuis `agencebulles-website` : `core/crypto`, `core/rotation`, `core/archive`, `core/config` (`vault.config.json`)
-- [ ] Implémenter `adapters/storage/s3` (Cloudflare R2, AWS S3, Backblaze B2, MinIO)
-- [ ] Implémenter `adapters/db/` : `turso`, `sqlite`, `postgres` (`pg_dump`/`pg_restore`), `mysql` (`mysqldump`)
-- [ ] Commande `vault init` (génération `vault.config.json` + clé 256 bits + workflow GitHub Actions)
+- [x] Extraire le cœur générique depuis `agencebulles-website` : `core/crypto`, `core/rotation`, `core/archive`, `core/config` (`vault.config.json`)
+- [x] Implémenter `adapters/storage/s3` (Cloudflare R2, AWS S3, Backblaze B2, MinIO)
+- [x] Implémenter `adapters/db/` : `turso`, `sqlite`, `postgres` (`pg_dump`/`pg_restore`), `mysql` (`mysqldump`)
+- [x] Commande `vault init` (génération `vault.config.json` + clé 256 bits + workflow GitHub Actions)
 
 ## Phase 4 — CLI interactif & Restauration 1-clic
-- [ ] Menu terminal interactif (`↑`/`↓` + `Entrée`) : backup complet/DB/fichiers, lister, restaurer, supprimer, simuler (`--skip-upload`)
-- [ ] Mode CI non-interactif (`vault backup --ci`, `vault restore --latest`, `vault prune`)
-- [ ] Vérification d'intégrité systématique + journalisation `RUNBOOK.md`
+- [x] Menu terminal interactif (`↑`/`↓` + `Entrée`) : backup complet/DB/fichiers, lister, restaurer, supprimer, simuler (`--skip-upload`)
+- [x] Mode CI non-interactif (`vault backup --ci`, `vault restore`, `vault list`, `vault verify`, `vault prune`)
+- [x] Vérification d'intégrité systématique + journalisation `RUNBOOK.md`
 
 ## Phase 5 — Qualité, Open Source & Publication GitHub
-- [ ] Tests unitaires & intégration (crypto, rotation GFS, mocks S3, adaptateurs DB)
-- [ ] CI GitHub Actions (lint, tests, build multi-OS, release automatisée sur tag `v*`)
-- [ ] Publication du dépôt public `guysilvere/bulles-vault` (README avec GIF/démo, badges, `npm publish` ou binaires GitHub Releases)
+- [x] Tests unitaires & intégration (crypto, rotation GFS, config, mocks S3, adaptateur SQLite)
+- [x] CI GitHub Actions (typecheck, tests, build Node 20/22, release automatisée sur tag `v*`)
+- [ ] Publication du dépôt public `guysilvere/bulles-vault` (badges, `npm publish` ou binaires GitHub Releases)
 
 ## Phase 6 — Extensions futures (v0.3+)
 - [ ] Adaptateur `mongodb` (`mongodump` / `mongorestore`)
-- [ ] Notifications webhooks (Discord / Slack / WhatsApp / e-mail) sur échec ou succès
-- [ ] Console web optionnelle de supervision multi-projets (v2)
+- [ ] Notifications webhooks (Discord / Slack / e-mail) sur échec ou succès

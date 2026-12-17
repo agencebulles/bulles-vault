@@ -19,6 +19,7 @@ secrets/
 
 # Artefacts locaux
 .backups/
+.restore/
 restore-kit/
 *.sql.gz
 *.sql.gz.enc

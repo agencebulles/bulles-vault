@@ -2,39 +2,59 @@
 
 > Outil CLI open source et autonome pour **sauvegarder, chiffrer (AES-256-GCM), vérifier et restaurer en un clic** bases de données et fichiers vers tout stockage compatible S3 (Cloudflare R2, AWS S3, Backblaze B2, MinIO) — même si le site principal est hors ligne.
 
-- **Statut** : v0.2.0-draft — architecture CLI Open Source multi-DB / multi-projets
+- **Version** : `0.2.0`
 - **Licence** : MIT
-- **Bases supportées (cible)** : Turso (libSQL), SQLite, PostgreSQL, MySQL/MariaDB, MongoDB
+- **Bases supportées** : Turso (libSQL), SQLite, PostgreSQL, MySQL/MariaDB
 - **Stockage** : tout bucket S3-compatible (Cloudflare R2, AWS S3, Backblaze B2, Scaleway, MinIO)
 
-## Pourquoi
+## Démarrage rapide
 
-- Un seul outil portable (`npx bulles-vault` ou binaire natif) pour tous vos projets, sans dépendre d'une API web applicative.
-- Chiffrement **AES-256-GCM côté client** avant envoi : votre fournisseur cloud ne lit jamais vos données.
-- Rotation **GFS** (7 quotidiennes, 4 hebdomadaires, 3 mensuelles) + vérification d'intégrité à la restauration (`PRAGMA integrity_check`, `pg_restore --list`, etc.).
+```bash
+# Initialiser un projet (génère vault.config.json + clé AES-256 + workflow CI)
+npx bulles-vault init
 
-## Structure du projet
+# Lancer le menu interactif (flèches ↑/↓ + Entrée)
+npx bulles-vault
 
-```text
-bulles-vault/
-├── src/
-│   ├── cli/                # Menu interactif (flèches ↑/↓) & sous-commandes CI
-│   ├── core/               # Chiffrement AES-256-GCM, rotation GFS, compression, config
-│   └── adapters/
-│       ├── db/             # turso, sqlite, postgres, mysql, mongodb
-│       └── storage/        # s3 (Cloudflare R2, S3, B2, MinIO)
-├── docs/
-│   ├── specs/              # SPEC-001..003 (CLI, chiffrement/GFS, restauration)
-│   ├── ROADMAP.md          # Prochaines étapes Open Source
-│   └── ...                 # Cadrage, sécurité, threat model, runbook
-├── tests/                  # Suite de tests (crypto, rotation, adaptateurs)
-├── CONTRIBUTING.md
-└── LICENSE                 # MIT
+# Mode CI / automatisation
+npx bulles-vault backup --ci
+npx bulles-vault list
+npx bulles-vault verify --tier daily
+npx bulles-vault restore --tier daily
+npx bulles-vault prune
+```
+
+## Variables d'environnement
+
+```bash
+S3_ENDPOINT=https://<account-id>.r2.cloudflarestorage.com
+S3_BUCKET=my-backups
+S3_ACCESS_KEY_ID=...
+S3_SECRET_ACCESS_KEY=...
+VAULT_ENCRYPTION_KEY=<64-hex-chars> # openssl rand -hex 32
+
+# Selon le driver choisi dans vault.config.json :
+TURSO_DATABASE_URL=libsql://...
+TURSO_AUTH_TOKEN=...
+# ou DATABASE_URL=postgres://... | mysql://... | file:local.db
+```
+
+## Sécurité
+
+- **Zero-Knowledge Cloud** : compression `gzip`/`tar.gz` + chiffrement **AES-256-GCM** côté client (`ABK1`) avant envoi.
+- **Restauration sûre par défaut** : `vault restore` extrait et vérifie dans `.restore/<timestamp>/` sans toucher à la production. L'option `--apply` requiert `--confirm-host <hôte>` pour toute base distante.
+- **Rotation GFS** : 7 quotidiennes, 4 hebdomadaires (dimanche), 3 mensuelles (1er dimanche du mois), configurable dans `vault.config.json`.
+
+## Développement
+
+```bash
+npm install
+npm run check   # typecheck + vitest + tsup build
 ```
 
 ## Documentation
 
-- [docs/ROADMAP.md](docs/ROADMAP.md) — prochaines étapes & jalons
-- [docs/specs/README.md](docs/specs/README.md) — spécifications techniques
+- [docs/ROADMAP.md](docs/ROADMAP.md) — feuille de route & jalons
+- [docs/specs/README.md](docs/specs/README.md) — spécifications techniques (`SPEC-001` à `SPEC-003`)
 - [docs/SECURITY.md](docs/SECURITY.md) & [docs/THREAT_MODEL.md](docs/THREAT_MODEL.md) — sécurité & STRIDE
 - [CONTRIBUTING.md](CONTRIBUTING.md) — guide de contribution open source
