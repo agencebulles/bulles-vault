@@ -20,21 +20,26 @@ export interface MenuOption<T = string> {
   value: T;
 }
 
+/** Désactive toutes les couleurs ANSI (--ci, --no-color, sortie non-TTY). */
+export function disableColors(): void {
+  for (const key of Object.keys(C) as Array<keyof typeof C>) {
+    C[key] = '';
+  }
+}
+
+/** Politique d'affichage par défaut : pas de couleur hors TTY ni si NO_COLOR est défini. */
+export function applyColorPolicy(): void {
+  if (!process.stdout.isTTY || process.env.NO_COLOR) {
+    disableColors();
+  }
+}
+
 export function formatBytes(bytes: number): string {
   if (bytes < 1024) return `${bytes} o`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} Ko`;
-  return `${(bytes / 1024 / 1024).toFixed(2)} Mo`;
-}
-
-export function hasFlag(argv: string[], flag: string): boolean {
-  return argv.includes(flag);
-}
-
-export function getFlagValue(argv: string[], flag: string): string | undefined {
-  const idx = argv.indexOf(flag);
-  if (idx < 0 || idx + 1 >= argv.length) return undefined;
-  const next = argv[idx + 1];
-  return next.startsWith('--') ? undefined : next;
+  if (bytes < 1024 * 1024 * 1024) return `${(bytes / 1024 / 1024).toFixed(2)} Mo`;
+  if (bytes < 1024 ** 4) return `${(bytes / 1024 ** 3).toFixed(2)} Go`;
+  return `${(bytes / 1024 ** 4).toFixed(2)} To`;
 }
 
 /** Sélecteur interactif navigable aux flèches ↑/↓ + Entrée (fallback numérique si non-TTY). */

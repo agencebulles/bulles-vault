@@ -1,10 +1,12 @@
 /**
  * Point d'entrée CLI `bulles-vault` (`vault`).
- * - Sous-commandes CI : `init`, `backup`, `list`, `restore`, `verify`, `prune`, `delete`
+ * - Sous-commandes CI : `init`, `backup`, `list`, `restore`, `verify`, `prune`, `delete`, `doctor`
  * - Sans argument : menu interactif navigable aux flèches ↑/↓ + Entrée.
+ * - Codes de sortie : 0 ok, 1 erreur, 2 usage, 3 échec de vérification.
  */
 import fs from 'node:fs';
 import * as dotenv from 'dotenv';
+import { COMMAND_SPECS, renderCommandHelp } from './args.js';
 import { runBackup } from './commands/backup.js';
 import { runDeleteInteractive } from './commands/delete.js';
 import { runInit } from './commands/init.js';
@@ -12,7 +14,9 @@ import { runList } from './commands/list.js';
 import { runPrune } from './commands/prune.js';
 import { runRestore } from './commands/restore.js';
 import { runVerify } from './commands/verify.js';
-import { C, selectPrompt } from './ui.js';
+import { CliError, UsageError } from './errors.js';
+import { applyColorPolicy, C, disableColors, selectPrompt } from './ui.js';
+import { VERSION } from './version.js';
 
 // Charge .env.prod en priorité si présent, sinon .env
 if (fs.existsSync('.env.prod')) {
@@ -23,19 +27,31 @@ if (fs.existsSync('.env')) {
 }
 
 function printHelp(): void {
+  const commands = Object.entries(COMMAND_SPECS)
+    .map(([name, spec]) => {
+      const usage = `vault ${name}`.padEnd(12);
+      return `  ${usage}  ${spec.summary}`;
+    })
+    .join('\n');
+
   console.log(`
-${C.bold}${C.pink}Bulles Vault${C.reset} — Sauvegardes chiffrées AES-256-GCM multi-DB / multi-S3
+${C.bold}${C.pink}Bulles Vault${C.reset} ${C.dim}v${VERSION}${C.reset} — Sauvegardes chiffrées AES-256-GCM multi-DB / multi-S3
 
 ${C.bold}Usage :${C.reset}
   vault                      Lance le menu interactif
-  vault init                 Initialise vault.config.json + clé AES-256 + workflow CI
-  vault backup [options]     Sauvegarde DB + fichiers (--db-only, --files-only, --skip-upload, --dry-run, --ci)
-  vault list [options]       Liste les sauvegardes distantes (--kind database|site, --json)
-  vault restore [options]    Télécharge, déchiffre, vérifie et extrait (--tier, --date, --apply --confirm-host)
-  vault verify [options]     Vérifie l'intégrité des sauvegardes distantes (--tier)
-  vault prune [options]      Applique la rotation GFS (--dry-run)
-  vault delete               Supprime une archive distante (double confirmation)
+${commands}
+
+${C.bold}Global :${C.reset}
+  -h, --help                 Affiche cette aide
+  -v, --version              Affiche la version
+  vault <commande> --help    Aide détaillée d'une commande
+
+${C.bold}Codes de sortie :${C.reset} 0 ok · 1 erreur · 2 usage · 3 échec de vérification
 `);
+}
+
+function printCommandHelp(command: string): void {
+  console.log(`\n${C.bold}${C.pink}vault ${command}${C.reset}\n\n${renderCommandHelp(command)}\n`);
 }
 
 async function runInteractiveMenu(): Promise<void> {
@@ -91,13 +107,19 @@ async function runInteractiveMenu(): Promise<void> {
           break;
       }
     } catch (err) {
-      console.error(`\n${C.red}❌ Erreur :${C.reset} ${err instanceof Error ? err.message : String(err)}`);
+      const hint = err instanceof CliError && err.hint ? ` ${C.dim}(${err.hint})${C.reset}` : '';
+      console.error(`\n${C.red}❌ Erreur :${C.reset} ${err instanceof Error ? err.message : String(err)}${hint}`);
     }
   }
 }
 
 async function main(): Promise<void> {
   const argv = process.argv.slice(2);
+  applyColorPolicy();
+  if (argv.includes('--ci') || argv.includes('--no-color')) {
+    disableColors();
+  }
+
   const cmd = argv[0];
   const rest = argv.slice(1);
 
@@ -106,8 +128,35 @@ async function main(): Promise<void> {
     return;
   }
 
-  if (cmd === '-h' || cmd === '--help' || cmd === 'help') {
+  if (cmd === '-v' || cmd === '--version' || cmd === 'version') {
+    console.log(VERSION);
+    return;
+  }
+
+  if (cmd === '-h' || cmd === '--help') {
     printHelp();
+    return;
+  }
+
+  if (cmd === 'help') {
+    const target = rest[0];
+    if (target) {
+      if (!COMMAND_SPECS[target]) {
+        throw new UsageError(`Commande inconnue : ${target}`, 'vault --help');
+      }
+      printCommandHelp(target);
+    } else {
+      printHelp();
+    }
+    return;
+  }
+
+  if (!COMMAND_SPECS[cmd]) {
+    throw new UsageError(`Commande inconnue : ${cmd}`, 'vault --help');
+  }
+
+  if (rest.some((token) => token === '-h' || token === '--help')) {
+    printCommandHelp(cmd);
     return;
   }
 
@@ -133,14 +182,12 @@ async function main(): Promise<void> {
     case 'delete':
       await runDeleteInteractive(rest);
       break;
-    default:
-      console.error(`${C.red}Commande inconnue : ${cmd}${C.reset}`);
-      printHelp();
-      process.exit(1);
   }
 }
 
 main().catch((err) => {
-  console.error(`${C.red}❌ ${err instanceof Error ? err.message : String(err)}${C.reset}`);
-  process.exit(1);
+  const message = err instanceof Error ? err.message : String(err);
+  const hint = err instanceof CliError && err.hint ? `\n${C.dim}${err.hint}${C.reset}` : '';
+  console.error(`${C.red}❌ ${message}${C.reset}${hint}`);
+  process.exit(err instanceof CliError ? err.exitCode : 1);
 });

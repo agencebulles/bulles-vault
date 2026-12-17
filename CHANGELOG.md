@@ -2,6 +2,16 @@
 
 Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnage [SemVer](https://semver.org/lang/fr/).
 
+## [Unreleased]
+
+### Ajouté
+- Parser d'arguments strict (`--flag=valeur`, options inconnues rejetées, arguments positionnels refusés), aide par sous-commande (`vault <cmd> --help` n'exécute rien), `-v/--version`.
+- Codes de sortie standardisés (0 ok, 1 erreur, 2 usage, 3 échec vérification) et `--dry-run` réel sur `backup`/`delete` (aucune écriture).
+- `--ci` / `--no-color` : couleurs désactivées hors TTY ou sur demande.
+
+### Modifié
+- `--dry-run` n'est plus un alias de `--skip-upload` ; `backup --dry-run` affiche cibles, clés GFS et rotation prévisionnelle.
+
 ## [0.2.0] - 2026-12-17
 
 ### Ajouté

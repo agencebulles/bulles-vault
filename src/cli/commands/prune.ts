@@ -4,11 +4,13 @@
 import { createS3AdapterFromEnv } from '../../adapters/storage/s3.js';
 import { loadConfig } from '../../core/config.js';
 import { normalizePrefix, planRotation, type BackupKind } from '../../core/rotation.js';
-import { C, getFlagValue, hasFlag } from '../ui.js';
+import { getBoolFlag, getStringFlag, parseCommandArgs } from '../args.js';
+import { C } from '../ui.js';
 
 export async function runPrune(argv: string[]): Promise<void> {
-  const { config } = loadConfig(getFlagValue(argv, '--config'));
-  const dryRun = hasFlag(argv, '--dry-run');
+  const parsed = parseCommandArgs(argv, 'prune');
+  const { config } = loadConfig(getStringFlag(parsed, 'config'));
+  const dryRun = getBoolFlag(parsed, 'dry-run');
   const s3 = createS3AdapterFromEnv(config.storage);
 
   let totalDeleted = 0;

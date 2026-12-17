@@ -12,7 +12,8 @@ import {
   type VaultConfig
 } from '../../core/config.js';
 import { generateEncryptionKey } from '../../core/crypto.js';
-import { askInput, C, getFlagValue, hasFlag, selectPrompt } from '../ui.js';
+import { getBoolFlag, getStringFlag, parseCommandArgs } from '../args.js';
+import { askInput, C, selectPrompt } from '../ui.js';
 
 function sanitizeProjectName(raw: string): string {
   return (
@@ -54,10 +55,11 @@ jobs:
 }
 
 export async function runInit(argv: string[]): Promise<void> {
-  const nonInteractive = hasFlag(argv, '--yes') || hasFlag(argv, '--ci');
+  const parsed = parseCommandArgs(argv, 'init');
+  const nonInteractive = getBoolFlag(parsed, 'yes') || getBoolFlag(parsed, 'ci');
   const defaultProject = sanitizeProjectName(path.basename(process.cwd()));
-  const projectArg = getFlagValue(argv, '--project');
-  const driverArg = getFlagValue(argv, '--driver') as DatabaseDriver | undefined;
+  const projectArg = getStringFlag(parsed, 'project');
+  const driverArg = getStringFlag(parsed, 'driver') as DatabaseDriver | undefined;
 
   let project = projectArg ? sanitizeProjectName(projectArg) : defaultProject;
   let driver: DatabaseDriver = driverArg ?? 'turso';
@@ -129,7 +131,7 @@ export async function runInit(argv: string[]): Promise<void> {
   console.log(`\n${C.bold}${C.yellow}🔐 Clé de chiffrement AES-256-GCM générée (à conserver dans votre gestionnaire de secrets) :${C.reset}`);
   console.log(`   VAULT_ENCRYPTION_KEY=${key}\n`);
 
-  let createWorkflow = hasFlag(argv, '--github-actions');
+  let createWorkflow = getBoolFlag(parsed, 'github-actions');
   if (!nonInteractive && !createWorkflow) {
     const wfChoice = await selectPrompt<boolean>('Générer le workflow GitHub Actions (.github/workflows/vault-backup.yml) ?', [
       { label: 'Oui', hint: 'cron quotidien 03:00 UTC', value: true },

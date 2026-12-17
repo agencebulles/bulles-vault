@@ -10,7 +10,8 @@ import { extractTarGz, gzipDecompress, verifyTarGz } from '../../core/archive.js
 import { loadConfig } from '../../core/config.js';
 import { decryptBuffer } from '../../core/crypto.js';
 import type { BackupTier } from '../../core/rotation.js';
-import { C, formatBytes, getFlagValue, hasFlag } from '../ui.js';
+import { getBoolFlag, getStringFlag, parseCommandArgs } from '../args.js';
+import { C, formatBytes } from '../ui.js';
 import { fetchRemoteBackups } from './list.js';
 
 function appendRunbook(entry: string): void {
@@ -21,20 +22,21 @@ function appendRunbook(entry: string): void {
 }
 
 export async function runRestore(argv: string[]): Promise<void> {
-  const configPath = getFlagValue(argv, '--config');
+  const parsed = parseCommandArgs(argv, 'restore');
+  const configPath = getStringFlag(parsed, 'config');
   const { config } = loadConfig(configPath);
   const keyHex = process.env[config.encryption.keyEnv] || process.env.BACKUP_ENCRYPTION_KEY;
   if (!keyHex) {
     throw new Error(`Clé de chiffrement absente : définissez ${config.encryption.keyEnv}`);
   }
 
-  const tier = (getFlagValue(argv, '--tier') as BackupTier | undefined) ?? 'daily';
-  const dateFilter = getFlagValue(argv, '--date');
-  const skipDb = hasFlag(argv, '--skip-db');
-  const skipFiles = hasFlag(argv, '--skip-files');
-  const apply = hasFlag(argv, '--apply');
-  const confirmHost = getFlagValue(argv, '--confirm-host');
-  const baseOutDir = path.resolve(getFlagValue(argv, '--out-dir') ?? '.restore');
+  const tier = (getStringFlag(parsed, 'tier') as BackupTier | undefined) ?? 'daily';
+  const dateFilter = getStringFlag(parsed, 'date');
+  const skipDb = getBoolFlag(parsed, 'skip-db');
+  const skipFiles = getBoolFlag(parsed, 'skip-files');
+  const apply = getBoolFlag(parsed, 'apply');
+  const confirmHost = getStringFlag(parsed, 'confirm-host');
+  const baseOutDir = path.resolve(getStringFlag(parsed, 'out-dir') ?? '.restore');
 
   const entries = await fetchRemoteBackups(configPath);
   const s3 = createS3AdapterFromEnv(config.storage);

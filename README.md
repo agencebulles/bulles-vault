@@ -18,11 +18,18 @@ npx bulles-vault
 
 # Mode CI / automatisation
 npx bulles-vault backup --ci
+npx bulles-vault backup --dry-run          # plan sans écriture ni upload
 npx bulles-vault list
-npx bulles-vault verify --tier daily
+npx bulles-vault verify --tier daily       # exit 3 si échec
 npx bulles-vault restore --tier daily
-npx bulles-vault prune
+npx bulles-vault prune --dry-run
+
+# Aide et version
+npx bulles-vault --version
+npx bulles-vault backup --help             # aide par commande (n'exécute rien)
 ```
+
+Codes de sortie : `0` ok · `1` erreur · `2` usage · `3` échec de vérification.
 
 ## Variables d'environnement
 

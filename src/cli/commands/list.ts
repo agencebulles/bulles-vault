@@ -5,7 +5,8 @@ import { createS3AdapterFromEnv } from '../../adapters/storage/s3.js';
 import type { StoredObject } from '../../adapters/storage/types.js';
 import { loadConfig } from '../../core/config.js';
 import { normalizePrefix, parseBackupObjectKey, type BackupKind, type BackupRef } from '../../core/rotation.js';
-import { C, formatBytes, getFlagValue, hasFlag } from '../ui.js';
+import { getBoolFlag, getStringFlag, parseCommandArgs } from '../args.js';
+import { C, formatBytes } from '../ui.js';
 
 export interface RemoteBackupEntry {
   ref: BackupRef;
@@ -34,9 +35,10 @@ export async function fetchRemoteBackups(
 }
 
 export async function runList(argv: string[]): Promise<void> {
-  const kindArg = getFlagValue(argv, '--kind') as BackupKind | undefined;
-  const jsonMode = hasFlag(argv, '--json');
-  const entries = await fetchRemoteBackups(getFlagValue(argv, '--config'), kindArg);
+  const parsed = parseCommandArgs(argv, 'list');
+  const kindArg = getStringFlag(parsed, 'kind') as BackupKind | undefined;
+  const jsonMode = getBoolFlag(parsed, 'json');
+  const entries = await fetchRemoteBackups(getStringFlag(parsed, 'config'), kindArg);
 
   if (jsonMode) {
     console.log(

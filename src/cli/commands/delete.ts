@@ -3,11 +3,14 @@
  */
 import { createS3AdapterFromEnv } from '../../adapters/storage/s3.js';
 import { loadConfig } from '../../core/config.js';
-import { askInput, C, formatBytes, getFlagValue, selectPrompt } from '../ui.js';
+import { getBoolFlag, getStringFlag, parseCommandArgs } from '../args.js';
+import { askInput, C, formatBytes, selectPrompt } from '../ui.js';
 import { fetchRemoteBackups } from './list.js';
 
 export async function runDeleteInteractive(argv: string[]): Promise<void> {
-  const configPath = getFlagValue(argv, '--config');
+  const parsed = parseCommandArgs(argv, 'delete');
+  const configPath = getStringFlag(parsed, 'config');
+  const dryRun = getBoolFlag(parsed, 'dry-run');
   const { config } = loadConfig(configPath);
   const entries = await fetchRemoteBackups(configPath);
 
@@ -26,6 +29,11 @@ export async function runDeleteInteractive(argv: string[]): Promise<void> {
   );
 
   if (!targetKey) return;
+
+  if (dryRun) {
+    console.log(`${C.yellow}[dry-run] Serait supprimé :${C.reset} ${targetKey}`);
+    return;
+  }
 
   console.log(`\n${C.red}${C.bold}⚠️  Suppression définitive :${C.reset} ${targetKey}`);
   const confirmation = await askInput('Tapez exactement SUPPRIMER pour confirmer');

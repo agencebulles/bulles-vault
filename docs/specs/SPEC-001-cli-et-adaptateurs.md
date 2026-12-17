@@ -21,7 +21,11 @@
   - Restaurer une sauvegarde (1 clic ou sélection)
   - Supprimer une sauvegarde (double confirmation `SUPPRIMER`)
   - Tester en simulation locale (`--dry-run` / `--skip-upload`)
-- **Mode CI / script** : `vault backup`, `vault restore --latest`, `vault list`, `vault verify`, `vault prune`.
+- **Mode CI / script** : `vault backup`, `vault restore`, `vault list`, `vault verify`, `vault prune`, `vault delete`, `vault doctor`.
+- **Parser strict** : `--flag valeur` et `--flag=valeur`, `-h/--help` global et par commande, `-v/--version`, options inconnues rejetées (pas d'ignorance silencieuse), arguments positionnels refusés.
+- **`--dry-run`** : plan seul (cibles, clés GFS, rotation prévisionnelle) sans écriture locale ni upload ; distinct de `--skip-upload` (archive locale) et `--skip-rotation`.
+- **`--ci`** : logs plats sans couleur, aucun prompt ; `--no-color` équivalent couleur.
+- **Codes de sortie** : `0` succès, `1` erreur d'exécution, `2` usage (option/commande/valeur invalide), `3` échec de vérification (`verify` : intégrité, archive absente).
 
 ## 3. Adaptateurs de base de données (`DatabaseAdapter`)
 
