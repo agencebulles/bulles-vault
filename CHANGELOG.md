@@ -5,6 +5,7 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnage [Se
 ## [Unreleased]
 
 ### Ajouté
+- Validation anti-traversée des archives `tar.gz` (chemins absolus, `..`, liens symboliques/durs sortants refusés avant extraction) et journal d'audit JSONL hors dépôt (`<out-dir>/audit.jsonl` ou `--audit-log`).
 - Upload unique par sauvegarde (`daily`) + copie serveur-side `CopyObject` vers `weekly`/`monthly` ; client S3 et listing mutualisés (1 `LIST` par sauvegarde et par `prune`).
 - Commande `vault doctor` (rapport lisible ou `--json`, exit 1 si échec) : config, clé, stockage S3, base de données et ancienneté des sauvegardes.
 - Restauration guidée `vault restore --interactive` : choix du palier, de la date, récapitulatif et confirmations (mode sûr puis application cible).
@@ -14,6 +15,7 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnage [Se
 
 ### Modifié
 - `--dry-run` n'est plus un alias de `--skip-upload` ; `backup --dry-run` affiche cibles, clés GFS et rotation prévisionnelle.
+- La restauration ne modifie plus `docs/RUNBOOK.md` (journal JSONL dédié à la place).
 
 ## [0.2.0] - 2026-12-17
 

@@ -11,15 +11,9 @@ import { loadConfig } from '../../core/config.js';
 import { decryptBuffer } from '../../core/crypto.js';
 import type { BackupKind, BackupTier } from '../../core/rotation.js';
 import { getBoolFlag, getStringFlag, parseCommandArgs } from '../args.js';
+import { appendAuditLog } from '../audit.js';
 import { C, formatBytes, selectPrompt } from '../ui.js';
 import { listRemoteBackups } from './list.js';
-
-function appendRunbook(entry: string): void {
-  const rbPath = path.resolve('docs/RUNBOOK.md');
-  if (!fs.existsSync(rbPath)) return;
-  const content = fs.readFileSync(rbPath, 'utf8');
-  fs.writeFileSync(rbPath, `${content.trimEnd()}\n${entry}\n`, 'utf8');
-}
 
 export async function runRestore(argv: string[]): Promise<void> {
   const parsed = parseCommandArgs(argv, 'restore');
@@ -38,6 +32,9 @@ export async function runRestore(argv: string[]): Promise<void> {
   const confirmHost = getStringFlag(parsed, 'confirm-host');
   const interactive = getBoolFlag(parsed, 'interactive');
   const baseOutDir = path.resolve(getStringFlag(parsed, 'out-dir') ?? '.restore');
+  const auditLogPath = path.resolve(
+    getStringFlag(parsed, 'audit-log') ?? path.join(baseOutDir, 'audit.jsonl')
+  );
 
   const s3 = createS3AdapterFromEnv(config.storage);
   const entries = await listRemoteBackups(config, s3);
@@ -221,6 +218,14 @@ export async function runRestore(argv: string[]): Promise<void> {
     summary.push(`site=${siteEntry.ref.stamp} (${fileCount} fichiers)`);
   }
 
-  appendRunbook(`- ${new Date().toISOString()} — Restore test (${tier}) [${config.project}] : ${summary.join(' | ')}`);
+  appendAuditLog(auditLogPath, {
+    timestamp: new Date().toISOString(),
+    project: config.project,
+    tier,
+    date: dateFilter ?? null,
+    apply,
+    restoreDir,
+    entries: summary
+  });
   console.log(`\n${C.green}✅ Restauration vérifiée terminée (${apply ? 'appliquée' : 'mode sûr — aucune écriture prod'}).${C.reset}`);
 }

@@ -18,3 +18,5 @@
 - `vault restore` n'écrit **jamais** en production par défaut : il extrait et vérifie dans `.restore/<timestamp>/`.
 - L'option `--apply` vers une base distante exige `--confirm-host <hôte>`.
 - La suppression distante via `vault delete` exige la saisie exacte de `SUPPRIMER`.
+- **Archives tar.gz** : avant toute extraction, refus des chemins absolus, des segments `..`, des séparateurs Windows et des liens symboliques/durs absolus ou remontant l'arborescence (`assertSafeTarGz`).
+- **Traçabilité** : chaque restauration est journalisée en JSONL dans `<out-dir>/audit.jsonl` (ou `--audit-log`), sans écriture dans le dépôt.

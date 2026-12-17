@@ -85,6 +85,7 @@ export const COMMAND_SPECS: Record<string, CommandSpec> = {
       { flag: '--apply', description: 'Applique la restauration à la cible' },
       { flag: '--confirm-host', value: '<hôte>', description: 'Hôte confirmé pour --apply distant' },
       { flag: '--out-dir', value: '<dossier>', description: 'Dossier d’extraction (défaut .restore)' },
+      { flag: '--audit-log', value: '<chemin>', description: 'Journal JSONL d’audit (défaut <out-dir>/audit.jsonl)' },
       { flag: '--interactive', description: 'Sélection guidée du palier et de la date, puis confirmation' }
     ]
   },
